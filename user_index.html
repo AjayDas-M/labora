@@ -1,0 +1,743 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>LABORA Teacher</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{
+  --navy:#002c49; --navy-2:#0a3d5f; --navy-3:#154d73; --navy-deep:#001f34;
+  --slate:#D6DEE4; --slate-1:#e8edf1; --slate-2:#f3f6f8; --slate-3:#b9c6cf;
+  --ink-soft:#4a6479; --white:#fff; --ok:#1f6b4a; --ok-bg:#e3f1ea; --bad:#9b2c2c; --bad-bg:#f6e4e4;
+  --display:'Manrope','Segoe UI',system-ui,sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.4,0,.2,1); color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--slate-2);color:var(--navy);font:400 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+svg{display:block}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+#root{display:flow-root}
+#root:has(>.bar)::before{content:"";position:fixed;top:0;left:0;right:0;height:10px;background:var(--slate-2);z-index:19;pointer-events:none}
+
+/* navbar (same as student) */
+.bar{border-radius:18px;position:sticky;top:10px;width:calc(100% - 20px);max-width:1120px;margin:10px auto 0;z-index:20;background:var(--white);border-bottom:1px solid var(--slate-3);box-shadow:0 12px 28px -12px #002c4999,0 3px 8px -4px #002c4966}
+.bar .in{display:flex;align-items:stretch;gap:28px;min-height:68px;padding-inline:20px}
+.bar .in>.logo,.bar .in>.me,.bar .in>.so{align-self:center}
+.logo{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:50%;background:var(--white);border:1.5px solid var(--slate-3);overflow:hidden;box-shadow:0 4px 10px -6px #002c4966}
+.logo img{display:block;width:92%;height:auto;max-height:92%;object-fit:contain}
+.nav{display:flex;gap:10px;margin-left:8px}
+.nav a{display:inline-flex;align-items:center;padding:0 22px;border-bottom:3px solid transparent;margin-bottom:-1px;font:600 15px var(--display);color:var(--navy);transition:background .25s var(--ease)}
+.nav a[aria-current="page"]{background:var(--slate);border-bottom-color:var(--navy);font-weight:700}
+.sp{flex:1}
+.me{display:flex;align-items:center;gap:10px;text-align:right}
+.me b{display:block;font:700 13.5px/1.25 var(--display)}
+.me small{display:block;font-size:12px;color:var(--ink-soft)}
+.av{width:38px;height:38px;border-radius:50%;background:var(--slate);color:var(--navy);display:grid;place-items:center;font:800 13px var(--display);flex:none;border:1.5px solid var(--slate-3)}
+.so{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:8px;border:1.5px solid var(--slate-3);background:var(--white);font-weight:600;font-size:13.5px;transition:all .25s var(--ease)}
+.so:hover{background:var(--navy);color:var(--white);border-color:var(--navy)}
+
+.canvas{position:relative;overflow:hidden;min-height:calc(100vh - 79px);background:linear-gradient(180deg,var(--slate-2),var(--slate-1) 55%,var(--slate))}
+.canvas::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#002c490a 1px,transparent 1px),linear-gradient(90deg,#002c490a 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 0,#000 10%,transparent 72%);pointer-events:none}
+.page{position:relative;padding-block:44px 72px}
+
+/* landing */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 24px;margin-bottom:30px}
+h1.t{font:800 clamp(26px,3.4vw,36px)/1.08 var(--display);letter-spacing:-.025em}
+.sub{margin-top:6px;color:var(--ink-soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;border:1.5px solid var(--navy);background:var(--navy);color:var(--white);font:700 14.5px var(--display);transition:all .25s var(--ease)}
+.btn:hover{background:var(--navy-2);transform:translateY(-1px);box-shadow:0 10px 18px -12px #002c49}
+.btn.alt{background:var(--white);color:var(--navy);border-color:var(--slate-3)}
+.btn.alt:hover{background:var(--slate-1);border-color:var(--navy)}
+.btn.sm{height:36px;padding:0 14px;font-size:13.5px;border-radius:8px}
+.btn.ok{background:var(--ok);border-color:var(--ok)}
+.btn.no{background:var(--white);color:var(--bad);border-color:#d9b3b3}
+.btn.no:hover{background:var(--bad-bg);border-color:var(--bad)}
+.sechead{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.sechead h2{font:800 17px var(--display);white-space:nowrap}
+.sechead .ln{flex:1;height:1px;background:var(--slate-3)}
+.sechead .cnt{font:600 13px var(--body);color:var(--ink-soft);white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.rc{position:relative;display:flex;flex-direction:column;min-height:236px;padding:24px;border-radius:20px;color:var(--white);overflow:hidden;isolation:isolate;background:linear-gradient(160deg,var(--navy-2),var(--navy) 55%,var(--navy-deep));border:1.5px solid var(--navy);box-shadow:0 18px 30px -20px #002c49;transition:transform .3s var(--ease),box-shadow .3s var(--ease);text-align:left;width:100%}
+.rc::after{content:"";position:absolute;z-index:-1;right:-60px;top:-60px;width:190px;height:190px;border-radius:50%;border:1px solid #ffffff1f;box-shadow:0 0 0 40px #ffffff08}
+@media (hover:hover){.rc:hover{transform:translateY(-6px);box-shadow:0 28px 38px -22px #002c49}}
+.code{display:inline-block;align-self:flex-start;padding:4px 12px;border-radius:99px;background:var(--slate);color:var(--navy);font:700 12.5px var(--mono)}
+.rc h3{font:800 22px/1.2 var(--display);margin-top:18px;letter-spacing:-.015em;text-wrap:balance}
+.rc .subj{margin-top:4px;color:#d6dee4;font-size:14px}
+.rc .meta{margin-top:auto;padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#d6dee4}
+.rc .meta b{font:700 13px var(--mono);letter-spacing:.08em;color:var(--white);background:#ffffff1a;border:1px solid #ffffff30;padding:3px 9px;border-radius:7px}
+.rc .open{margin-top:14px;display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 8px 0 16px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff30;font:700 14px var(--display)}
+.rc .open i{width:34px;height:34px;border-radius:8px;background:var(--slate);color:var(--navy);display:grid;place-items:center}
+.empty{background:var(--white);border:1.5px dashed var(--slate-3);border-radius:20px;padding:54px 24px;text-align:center}
+.empty .ic{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--slate);display:grid;place-items:center}
+.empty h3{font:800 19px var(--display)}
+.empty p{color:var(--ink-soft);margin:6px auto 20px;max-width:44ch}
+
+/* room */
+.crumb{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink-soft);margin-bottom:14px}
+.crumb a{font-weight:600;color:var(--navy)}.crumb a:hover{text-decoration:underline}
+.rhead{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+.rhead .tag{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:99px;background:var(--white);border:1.5px solid var(--slate-3);font:600 12.5px var(--display)}
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--slate-3);margin-bottom:24px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 18px;font:600 14.5px var(--display);color:var(--ink-soft);border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:800}
+.tabs button:hover{color:var(--navy)}
+.panel{background:var(--white);border:1.5px solid var(--slate-3);border-radius:16px;box-shadow:0 10px 24px -18px #002c4999;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid var(--slate)}
+.ph h3{font:800 16px var(--display)}
+.row{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--slate-1)}
+.row:last-child{border-bottom:0}
+.row .g{flex:1;min-width:0}
+.row b{display:block;font:700 14.5px var(--display);overflow-wrap:anywhere}
+.row small{display:block;color:var(--ink-soft);font-size:12.5px;overflow-wrap:anywhere}
+.none{padding:34px 22px;text-align:center;color:var(--ink-soft)}
+.st{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:99px;font:700 12px var(--display)}
+.st.p{background:var(--slate);color:var(--navy)}.st.a{background:var(--ok-bg);color:var(--ok)}.st.r{background:var(--bad-bg);color:var(--bad)}
+.codebox{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:22px}
+.codebox .big{font:800 30px var(--mono);letter-spacing:.18em;padding:10px 20px;border-radius:12px;background:var(--slate-2);border:1.5px solid var(--slate-3)}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.dl div{padding:16px 22px;border-top:1px solid var(--slate-1)}
+.dl dt{font:600 11.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.dl dd{margin:2px 0 0;font:700 15px var(--display)}
+pre.src{margin:0;padding:14px 22px;background:var(--navy-deep);color:#e8edf1;font:13px/1.6 var(--mono);overflow-x:auto}
+.sub-wrap{border-bottom:1px solid var(--slate-1)}.sub-wrap:last-child{border-bottom:0}
+.sub-wrap .row{border-bottom:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--slate)}
+.filters button{height:32px;padding:0 14px;border-radius:99px;border:1.5px solid var(--slate-3);background:var(--white);font:600 13px var(--display)}
+.filters button[aria-pressed="true"]{background:var(--navy);color:var(--white);border-color:var(--navy)}
+
+/* modal + toast */
+.ov{position:fixed;inset:0;z-index:50;background:#001f3499;display:grid;place-items:center;padding:20px;animation:fade .2s var(--ease)}
+.dlg{width:100%;max-width:500px;max-height:calc(100vh - 40px);overflow:auto;background:var(--white);border-radius:20px;box-shadow:0 30px 60px -20px #001f34;padding:26px}
+@keyframes fade{from{opacity:0}}
+.dlg h2{font:800 21px var(--display)}
+.dlg .lead{color:var(--ink-soft);margin:4px 0 20px;font-size:14px}
+.f{margin-bottom:16px}
+.f label{display:block;font:700 13px var(--display);margin-bottom:6px}
+.f label em{color:var(--bad);font-style:normal}
+.inp{width:100%;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--slate-3);background:var(--white);transition:border-color .2s}
+.inp:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px #002c4920}
+.f.bad .inp{border-color:var(--bad)}
+.f .msg{display:none;margin-top:5px;font-size:12.5px;color:var(--bad)}
+.f.bad .msg{display:block}
+.f .hint{margin-top:5px;font-size:12.5px;color:var(--ink-soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.foot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.banner{padding:10px 14px;border-radius:10px;font-size:13.5px;margin-bottom:16px;background:var(--bad-bg);color:var(--bad);display:none}
+.banner.on{display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--navy);color:var(--white);padding:12px 20px;border-radius:12px;font:600 14px var(--display);box-shadow:0 18px 30px -14px #001f34;max-width:calc(100% - 32px)}
+
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.danger{background:var(--bad);border-color:var(--bad)}.btn.danger:hover{background:#7d2222}
+.dlg.wide{max-width:780px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--slate-1);margin-bottom:18px}
+.seg button{flex:1;border:0;background:none;height:38px;border-radius:9px;font:700 13.5px var(--display);color:var(--ink-soft)}
+.seg button[aria-selected="true"]{background:var(--white);color:var(--navy);box-shadow:0 2px 6px -2px #002c4955}
+textarea.inp{height:auto}.inp.ta{padding:12px 14px;min-height:84px;resize:vertical;line-height:1.5}.mono{font-family:var(--mono);font-size:13px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stp{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.stp li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font:600 11px/1.25 var(--body);color:var(--ink-soft)}
+.stp i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--display);font-style:normal;background:var(--slate-1);border:1.5px solid var(--slate-3);color:var(--ink-soft)}
+.stp .done i{background:var(--slate);color:var(--navy)}.stp .cur i{background:var(--navy);border-color:var(--navy);color:var(--white)}.stp .cur{color:var(--navy);font-weight:700}
+.xbox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 18px;border:1.5px solid var(--slate-3);border-radius:14px;margin-bottom:14px}
+.xbox.col{flex-direction:column;align-items:stretch}.xbox .sub{max-width:52ch}
+.drop{display:flex;align-items:center;gap:14px;padding:22px;border:2px dashed var(--slate-3);border-radius:12px;background:var(--slate-2);cursor:pointer;transition:all .2s var(--ease)}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--navy);background:var(--slate-1)}
+.drop .ic{width:44px;height:44px;border-radius:50%;background:var(--slate);display:grid;place-items:center;flex:none}
+.xsum{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.verr{background:var(--bad-bg);color:var(--bad);border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:13.5px;max-height:150px;overflow:auto}.verr ul{margin:6px 0 0;padding-left:18px}
+.tw{overflow:auto;max-height:280px;border:1.5px solid var(--slate-3);border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:780px}.tbl .st{white-space:nowrap}#berr{margin-top:16px;margin-bottom:0}.tbl th{position:sticky;top:0;background:var(--slate-1);text-align:left;padding:8px 10px;font:700 12px var(--display)}
+.tbl td{padding:8px 10px;border-top:1px solid var(--slate-1);overflow-wrap:break-word}.tbl tr.bad td{background:#fbf1f1}
+.note{background:var(--slate-2);border:1.5px solid var(--slate-3);border-radius:12px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+/* builder */
+.tabs button i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--slate);color:var(--navy);font:800 11.5px var(--display);margin-right:8px}
+.tabs button[aria-selected="true"] i{background:var(--navy);color:var(--white)}
+.tabs button.err{color:var(--bad)}.tabs button.err i{background:var(--bad);color:var(--white)}
+.bp{padding:24px}
+.sh{font:800 15px var(--display);margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--slate)}
+.ro{height:44px;display:flex;align-items:center;padding:0 14px;border-radius:10px;background:var(--slate-1);border:1.5px solid var(--slate-3);font-weight:600}
+.tb{display:flex;gap:6px;margin-bottom:6px}.tb button{height:28px;padding:0 10px;border-radius:7px;border:1.5px solid var(--slate-3);background:var(--white);font:600 12px var(--display)}.tb button:hover{background:var(--slate)}
+.tc{border:1.5px solid var(--slate-3);border-radius:14px;padding:14px 16px 2px;margin-bottom:12px;background:var(--slate-2)}
+.tch{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}.tch b{font:800 14px var(--display);margin-right:auto}
+
+.chk2{display:inline-flex;align-items:center;gap:8px;font:600 13.5px var(--display)}.chk2 input{width:17px;height:17px;accent-color:var(--navy)}
+.reqs{display:flex;flex-wrap:wrap;gap:12px 22px}
+.cr{display:grid;grid-template-columns:1fr 110px auto;gap:10px;margin-bottom:10px}
+.info{border:1px solid var(--slate-1);border-radius:12px;overflow:hidden;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}.info div{border-top:0;padding:12px 16px}
+.bact{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px;padding:12px 16px;background:var(--white);border:1.5px solid var(--slate-3);border-radius:14px;box-shadow:0 14px 28px -14px #002c49aa}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.pv h4{font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--navy-3);margin:18px 0 6px}
+.pvh h3{font:800 21px/1.25 var(--display);margin:10px 0 8px}.pvh .tag{display:flex;gap:8px;flex-wrap:wrap}
+.pv p{margin:0 0 8px}.pv ul{margin:0 0 8px;padding-left:20px}.pv code{font-family:var(--mono);background:var(--slate-1);padding:1px 6px;border-radius:5px;font-size:.92em}
+.pv small{color:var(--ink-soft);font-weight:600}.pv pre.src{border-radius:10px;padding:10px 14px;margin:4px 0 10px;min-height:42px}
+.qchip{align-self:center;background:var(--slate-1);flex:none}
+@media (max-width:760px){.info{grid-template-columns:1fr 1fr}.three{grid-template-columns:1fr}.stp span{display:none}.cr{grid-template-columns:1fr 90px}.cr .btn{grid-column:1/-1}.bact .btn{flex:1}.bact .sp{display:none}}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .bar .in{flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:0;padding-block:6px}
+  .logo{width:46px;height:46px}.nav{order:3;width:100%;margin:0;border-top:1px solid var(--slate)}
+  .nav a{flex:1;justify-content:center;height:42px}.so span,.me div{display:none}.so{width:40px;padding:0;justify-content:center}
+  .canvas{min-height:calc(100vh - 140px)}
+}
+@media (max-width:620px){.cards{grid-template-columns:1fr}.two,.dl{grid-template-columns:1fr}.acts .btn{flex:1;padding:0 12px}.row{flex-wrap:wrap}}
+.wz{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wz li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--slate-3);background:var(--white);font:700 13px/1.25 var(--display);color:var(--ink-soft)}
+.wz i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--display);font-style:normal;background:var(--slate-1);border:1.5px solid var(--slate-3)}
+.wz .cur{border-color:var(--navy);background:var(--slate-2);color:var(--navy)}.wz .cur i{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.wz .done i{background:var(--slate);color:var(--navy)}
+.banner.okb{background:var(--ok-bg);color:var(--ok)}
+.wf{border-top:1px solid var(--slate);padding-top:16px;margin-top:18px}
+.btn svg{flex:none}
+/* modal footer: stays inside the dialog, wraps instead of overflowing */
+.dlg{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(26px,env(safe-area-inset-bottom,0px))}
+.dlg:not(.wide):has(#wz){max-width:560px}
+.dlg .foot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;width:100%;max-width:100%;min-width:0;margin:8px 0 0;padding:0}
+.dlg .foot .btn{min-width:0;max-width:100%}
+.dlg .foot.wf{padding-top:16px;margin-top:18px}
+@media (max-width:620px){.ov{padding:12px}.dlg{padding:20px 18px max(22px,env(safe-area-inset-bottom,0px))}.dlg .foot{flex-direction:column-reverse;align-items:stretch}.dlg .foot .btn{width:100%;flex:none;margin:0!important}}
+@media (max-width:520px){.wz li span{font-size:12px}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}.rc:hover{transform:none}}
+</style>
+<div id="root"></div>
+<div id="layer"></div>
+<div id="toast" class="toast" hidden role="status"></div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* Prototype data. In the real project every list below comes from the backend (rooms owned by the logged-in teacher,
+   students, practicals, submissions) and all validation, duplicate checks, room-code uniqueness and approval rules
+   are enforced server-side. Here state is kept in this page (and in localStorage when available). */
+var TEACHER={name:'Dr. Meera Krishnan',role:'Faculty'};
+var KEY='labora-teacher-proto-v2';
+
+function mkP(id,room,exp,title,lang,problem,out,tests){return {id:id,room:room,exp:exp,title:title,lang:lang,status:'published',
+  desc:{problem:problem,aim:'',objectives:'',input:'',output:out,constraints:'',sampleIn:'',sampleOut:'',extra:''},
+  code:{starter:'',structure:'',tests:tests.map(function(t){return {in:t[0],out:t[1],hidden:!!t[2]}}),time:2,mem:256,cmp:'trim'},
+  sub:{instructions:'',type:'code_output',deadline:'',marks:'',criteria:[],required:['aim','code','output']}}}
+function seed(){return {
+  rooms:[
+   {id:'r1',name:'MCA Batch A – Programming Lab',course:'MCA301',subject:'Programming Laboratory',prog:'MCA',batch:'Batch A',joinCode:'K7M2QX'},
+   {id:'r2',name:'MSc Batch B – Python Lab',course:'MSC202',subject:'Python Programming Laboratory',prog:'MSc',batch:'Batch B',joinCode:'P4N8TD'}],
+  teachers:[{id:'t0',name:'Dr. Meera Krishnan',email:'meera.krishnan@labora.edu',dept:'Computer Applications'}],
+  students:[
+   {id:'s1',name:'Devika Nair',email:'devika.nair@labora.edu',username:'devika.nair@labora.edu',reg:'MCA24017',prog:'MCA',rooms:['r1'],status:'active'},
+   {id:'s2',name:'Rohan Pillai',email:'rohan.pillai@labora.edu',username:'rohan.pillai@labora.edu',reg:'MCA24018',prog:'MCA',rooms:['r1'],status:'active'},
+   {id:'s3',name:'Anjana Das',email:'anjana.das@labora.edu',username:'anjana.das@labora.edu',reg:'MCA24019',prog:'MCA',rooms:['r1','r2'],status:'active'},
+   {id:'s4',name:'Imran Sheikh',email:'imran.sheikh@labora.edu',username:'imran.sheikh@labora.edu',reg:'MSC24004',prog:'MSc',rooms:['r2'],status:'active'}],
+  practicals:[
+   mkP('p1','r1',1,'Reverse a string','Python','Read a string and print it reversed.','The reversed string.',[['Alboral','laroblA',0],['abc','cba',0],['x','x',1]]),
+   mkP('p2','r1',2,'Check for a palindrome','Python','Read a word and print **Yes** if it reads the same backwards, otherwise **No**.','Yes or No.',[['Level','Yes',0],['hello','No',0],['noon','Yes',1]]),
+   mkP('p3','r1',3,'Find the largest of three numbers','Python','Read three integers and print the largest.','One integer.',[['3 9 5','9',0],['-1 -5 -3','-1',1]]),
+   mkP('p4','r2',1,'List comprehension basics','Python','Print the squares of 1 to 5 using a list comprehension.','A list of five integers.',[['','[1, 4, 9, 16, 25]',0]]),
+   mkP('p5','r2',2,'Word frequency counter','Python','Read a sentence and print how many times each word appears.','One line per word: word and count.',[['a b a','a 2\nb 1',0]])],
+  subs:[
+   {id:'u1',room:'r1',student:'s1',prac:'p1',status:'pending',code:'s = input()\nprint(s[::-1])'},
+   {id:'u2',room:'r1',student:'s2',prac:'p1',status:'approved',code:'s = input()\nout = ""\nfor ch in s:\n    out = ch + out\nprint(out)'},
+   {id:'u3',room:'r1',student:'s3',prac:'p2',status:'pending',code:'s = input().lower()\nprint("Yes" if s == s[::-1] else "No")'},
+   {id:'u4',room:'r2',student:'s4',prac:'p4',status:'pending',code:'print([x*x for x in range(1, 6)])'},
+   {id:'u5',room:'r2',student:'s3',prac:'p5',status:'rejected',code:'words = input().split()\nprint(len(words))'}]
+ }}
+var DB=load()||seed();
+function load(){try{var v=localStorage.getItem(KEY);return v?JSON.parse(v):null}catch(e){return null}}
+function norm(){if(!DB.teachers)DB.teachers=[{id:'t0',name:TEACHER.name,email:'meera.krishnan@labora.edu',dept:''}];DB.students.forEach(function(x){if(!x.username)x.username=x.email;if(!x.reg)x.reg='';if(!x.prog)x.prog=''});DB.subs.forEach(function(x){});(DB.practicals||[]).forEach(function(p){var c=p.code;if(!c)return;if(!(+c.time>0))c.time=2;if(!(+c.mem>0))c.mem=256;if(!c.cmp)c.cmp='trim'});(DB.practicals||[]).forEach(function(p){p.desc=p.desc||{};['problem','aim','objectives','input','output','constraints','sampleIn','sampleOut','extra'].forEach(function(k){if(typeof p.desc[k]!=='string')p.desc[k]=''});p.sub=p.sub||{};if(!p.sub.type)p.sub.type='code_output';if(!Array.isArray(p.sub.criteria))p.sub.criteria=[];if(!Array.isArray(p.sub.required))p.sub.required=[]})}
+norm();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function initials(n){return n.replace(/^(Dr|Prof)\.?\s+/i,'').split(/\s+/).map(function(w){return w[0]}).slice(0,2).join('').toUpperCase()}
+function $(s,r){return (r||document).querySelector(s)}
+var ICO={
+ plus:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+ user:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+ arr:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+ out:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+ dl:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>',
+ up:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 21h14"/></svg>',
+ copy:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+ room:'<svg class="i" style="width:26px;height:26px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.5"/></svg>'
+};
+function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},2600)}
+function roomOf(id){return DB.rooms.filter(function(r){return r.id===id})[0]}
+function stuIn(id){return DB.students.filter(function(s){return s.rooms.indexOf(id)>-1})}
+function genCode(){var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',c;do{c='';for(var i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)]}while(DB.rooms.some(function(r){return r.joinCode===c}));return c}
+
+function shell(inner){
+ return '<header class="bar"><div class="in"><a class="logo" href="#rooms" aria-label="LABORA home"><img src="labora-logo.png" width="876" height="781" alt="LABORA"></a>'+
+ '<nav class="nav" aria-label="Teacher navigation"><a href="#rooms" aria-current="page">My Classrooms</a></nav><span class="sp"></span>'+
+ '<div class="me"><div><b>'+esc(TEACHER.name)+'</b><small>'+TEACHER.role+'</small></div><span class="av" aria-hidden="true">'+initials(TEACHER.name)+'</span></div>'+
+ '<button class="so" id="so" aria-label="Sign out">'+ICO.out+'<span>Sign Out</span></button></div></header>'+
+ '<main class="canvas"><div class="wrap page">'+inner+'</div></main>';
+}
+function vRooms(){
+ var n=DB.rooms.length;
+ var cards=n?'<section class="cards" aria-label="Your rooms">'+DB.rooms.map(function(r){
+  var c=stuIn(r.id).length;
+  return '<button class="rc" data-open="'+r.id+'" aria-label="Open room '+esc(r.name)+'"><span class="code">'+esc(r.course)+'</span><h3>'+esc(r.name)+'</h3><span class="subj">'+esc(r.subject)+'</span>'+
+  '<span class="meta"><span>'+c+' student'+(c===1?'':'s')+'</span><b title="Room code">'+r.joinCode+'</b></span><span class="open">Open room<i>'+ICO.arr+'</i></span></button>'}).join('')+'</section>'
+  :'<div class="empty"><div class="ic">'+ICO.room+'</div><h3>No classrooms yet</h3><p>Set up your first classroom to start adding students and practicals.</p><button class="btn" data-act="setup">'+ICO.plus+'Set Up Classroom</button></div>';
+ return '<div class="top"><div><h1 class="t">My Classrooms</h1><p class="sub">Create rooms, add students, and manage practicals in one place.</p></div>'+
+  '<div class="acts"><button class="btn" data-act="setup">'+ICO.plus+'Set Up Classroom</button><button class="btn alt" data-act="prac">'+ICO.plus+'Create Practical</button></div></div>'+
+  '<div class="sechead"><h2>Your rooms</h2><span class="ln"></span><span class="cnt">'+n+' room'+(n===1?'':'s')+'</span></div>'+cards;
+}
+var TAB='students',FILT='all',OPEN={};
+function vRoom(id){
+ var r=roomOf(id);if(!r)return '<div class="empty"><h3>Room not found</h3><p>It may have been removed.</p><a class="btn" href="#rooms">Back to My Classrooms</a></div>';
+ var pend=DB.subs.filter(function(s){return s.room===id&&s.status==='pending'}).length;
+ var T=[['students','Students'],['practicals','Practicals'],['subs','Submissions'+(pend?' ('+pend+')':'')],['details','Room details']];
+ return '<nav class="crumb" aria-label="Breadcrumb"><a href="#rooms">My Classrooms</a><span aria-hidden="true">/</span><span>'+esc(r.name)+'</span></nav>'+
+ '<div class="rhead"><div><h1 class="t">'+esc(r.name)+'</h1><div class="tag"><span class="pill">'+esc(r.course)+'</span><span class="pill">'+esc(r.subject)+'</span><span class="pill">'+esc(r.prog)+(r.batch?' · '+esc(r.batch):'')+'</span></div></div>'+
+ '<div class="acts"><button class="btn alt" data-act="setup" data-room="'+id+'">'+ICO.user+'Add users</button></div></div>'+
+ '<div class="tabs" role="tablist">'+T.map(function(t){return '<button role="tab" data-tab="'+t[0]+'" aria-selected="'+(TAB===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'+tabBody(r);
+}
+function tabBody(r){
+ var id=r.id;
+ if(TAB==='students'){var st=stuIn(id);
+  return '<div class="panel"><div class="ph"><h3>Students in this room</h3><span class="sub" style="margin:0">'+st.length+' enrolled</span></div>'+
+  (st.length?st.map(function(s){return '<div class="row"><span class="av" aria-hidden="true">'+initials(s.name)+'</span><div class="g"><b>'+esc(s.name)+'</b><small>'+esc(s.email)+'</small></div><button class="btn alt sm" data-remove="'+s.id+'">Remove</button></div>'}).join(''):'<div class="none">No students yet. Use Add student, or share the room code '+r.joinCode+'.</div>')+'</div>';}
+ if(TAB==='practicals'){var ps=DB.practicals.filter(function(p){return p.room===id}).sort(function(a,b){return a.exp-b.exp}),pub=ps.filter(function(p){return p.status==='published'}).length;
+  return '<div class="panel"><div class="ph"><h3>Practicals</h3><div class="acts" style="align-items:center"><span class="sub" style="margin:0">'+pub+' published · '+(ps.length-pub)+' draft'+(ps.length-pub===1?'':'s')+'</span><button class="btn sm" data-newp="'+id+'">'+ICO.plus+'Create Practical</button></div></div>'+
+  (ps.length?ps.map(function(p){var tc=p.code.tests.filter(function(t){return t.out.trim()}).length;
+   return '<div class="row"><span class="code qchip">Exp '+esc(p.exp)+'</span><div class="g"><b>'+esc(p.title||'Untitled practical')+'</b><small>'+esc(p.lang)+' · '+tc+' test case'+(tc===1?'':'s')+(p.sub.marks?' · '+esc(p.sub.marks)+' marks':'')+'</small></div><span class="st '+(p.status==='published'?'a':'p')+'">'+(p.status==='published'?'Published':'Draft')+'</span>'+
+   '<button class="btn alt sm" data-viewp="'+p.id+'">View</button><button class="btn alt sm" data-editp="'+p.id+'">Edit</button><button class="btn no sm" data-delp="'+p.id+'">Delete</button></div>'}).join(''):'<div class="none">No practicals yet. Use Create Practical to add the first one.</div>')+'</div>';}
+ if(TAB==='subs'){var all=DB.subs.filter(function(s){return s.room===id});
+  var list=all.filter(function(s){return FILT==='all'||s.status===FILT});
+  var F=[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']];
+  return '<div class="panel"><div class="filters">'+F.map(function(f){return '<button data-f="'+f[0]+'" aria-pressed="'+(FILT===f[0])+'">'+f[1]+'</button>'}).join('')+'</div>'+
+  (list.length?list.map(function(s){
+   var u=DB.students.filter(function(x){return x.id===s.student})[0]||{name:'Unknown',email:''},p=DB.practicals.filter(function(x){return x.id===s.prac})[0]||{title:s.pracTitle||'(removed)'};
+   var lab={pending:'Pending',approved:'Approved',rejected:'Rejected'}[s.status],cl={pending:'p',approved:'a',rejected:'r'}[s.status];
+   return '<div class="sub-wrap"><div class="row"><span class="av" aria-hidden="true">'+initials(u.name)+'</span><div class="g"><b>'+esc(u.name)+'</b><small>'+esc(p.title)+'</small></div><span class="st '+cl+'">'+lab+'</span>'+
+   '<button class="btn alt sm" data-view="'+s.id+'" aria-expanded="'+!!OPEN[s.id]+'">'+(OPEN[s.id]?'Hide code':'View code')+'</button>'+
+   (s.status!=='approved'?'<button class="btn ok sm" data-dec="approved" data-sid="'+s.id+'">Approve</button>':'')+(s.status!=='rejected'?'<button class="btn no sm" data-dec="rejected" data-sid="'+s.id+'">Reject</button>':'')+'</div>'+
+   (OPEN[s.id]?'<pre class="src">'+esc(s.code)+'</pre>':'')+'</div>'}).join(''):'<div class="none">'+(all.length?'No '+FILT+' submissions.':'No submissions yet.')+'</div>')+'</div>';}
+ var c=stuIn(id).length,ps2=DB.practicals.filter(function(p){return p.room===id&&p.status==='published'}).length;
+ return '<div class="panel"><div class="ph"><h3>Room code</h3></div><div class="codebox"><span class="big" id="rcode">'+r.joinCode+'</span><button class="btn alt sm" data-copy="'+r.joinCode+'">'+ICO.copy+'Copy code</button><p class="sub" style="margin:0;flex-basis:100%">Students can join this room with the code. The server checks that the code is valid before adding them.</p></div>'+
+ '<dl class="dl" style="margin:0"><div><dt>Course code</dt><dd>'+esc(r.course)+'</dd></div><div><dt>Subject</dt><dd>'+esc(r.subject)+'</dd></div><div><dt>Programme</dt><dd>'+esc(r.prog)+'</dd></div><div><dt>Batch</dt><dd>'+(esc(r.batch)||'—')+'</dd></div><div><dt>Students</dt><dd>'+c+'</dd></div><div><dt>Published practicals</dt><dd>'+ps2+'</dd></div></dl></div>';
+}
+
+/* modals */
+function field(id,label,type,ph,extra,req){return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(req?' <em aria-hidden="true">*</em>':'')+'</label>'+(extra||'<input class="inp" id="'+id+'" type="'+type+'" placeholder="'+ph+'" autocomplete="off" aria-describedby="m-'+id+'">')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>'}
+var lastFocus=null;
+function modal(html,cls){lastFocus=document.activeElement;$('#layer').innerHTML='<div class="ov" id="ov"><div class="dlg'+(cls?' '+cls:'')+'" role="dialog" aria-modal="true" aria-labelledby="dt">'+html+'</div></div>';
+ var d=$('.dlg'),first=d.querySelector('input,select');if(first)first.focus();
+ $('#ov').addEventListener('mousedown',function(e){if(e.target.id==='ov')closeM()});
+}
+function closeM(){$('#layer').innerHTML='';if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}}
+function bad(id,msg){var f=$('#f-'+id);f.classList.add('bad');$('#m-'+id).textContent=msg;return false}
+function clr(){document.querySelectorAll('.f.bad').forEach(function(f){f.classList.remove('bad')});var b=$('.banner');if(b)b.classList.remove('on')}
+/* ================= Set Up Classroom (one workflow: classroom details -> add users) ================= */
+var UM={mode:'single',x:{stage:'start'},flash:''};
+var HEAD=['Student Name','Student Email','Username','Register Number'];
+var PROGS=['MCA','MSc'];
+var WZ={step:1,kind:'new',roomId:'',created:false,added:0,draft:{rn:'',cc:'',pg:'MCA',sn:'',bt:''}};
+function wzInfo(){var r=WZ.roomId&&roomOf(WZ.roomId);return r?{name:r.name,course:r.course,subject:r.subject,prog:r.prog,batch:r.batch||'',code:r.joinCode}:{name:WZ.draft.rn,course:WZ.draft.cc,subject:WZ.draft.sn,prog:WZ.draft.pg,batch:WZ.draft.bt,code:''}}
+function wzCommit(){
+ var ex=WZ.roomId&&roomOf(WZ.roomId);if(ex)return ex;
+ var d=WZ.draft,r={id:uid('r'),name:d.rn,course:d.cc,subject:d.sn,prog:d.pg,batch:d.bt,joinCode:genCode()};
+ DB.rooms.push(r);WZ.roomId=r.id;WZ.created=true;save();return r;
+}
+function setupModal(preRoom){
+ var pre=preRoom&&roomOf(preRoom);
+ WZ={step:pre?2:1,kind:pre?'existing':(DB.rooms.length?'new':'new'),roomId:pre?pre.id:'',created:false,added:0,draft:{rn:'',cc:'',pg:'MCA',sn:'',bt:''}};
+ UM={mode:'single',x:{stage:'start'},flash:''};
+ modal('<div id="wz"></div>');
+ drawWZ();
+}
+function wzStepper(){
+ var S=['Classroom details','Add users'];
+ return '<ol class="wz" aria-label="Set up classroom steps">'+S.map(function(s,i){var n=i+1;return '<li class="'+(n<WZ.step?'done':n===WZ.step?'cur':'')+'"'+(n===WZ.step?' aria-current="step"':'')+'><i>'+(n<WZ.step?'✓':n)+'</i><span>Step '+n+' · '+s+'</span></li>'}).join('')+'</ol>';
+}
+function drawWZ(){
+ var el=$('#wz');if(!el)return;
+ $('.dlg').classList.toggle('wide',WZ.step===2);
+ el.innerHTML=WZ.step===1?wzStep1():wzStep2();
+ if(WZ.step===1)bindStep1();else{drawUM();}
+ var f=el.querySelector('input:not([type=file]),select');if(f)f.focus();
+}
+/* ---- Step 1 ---- */
+function wzStep1(){
+ var d=WZ.draft,ex=WZ.kind==='existing',has=DB.rooms.length>0;
+ var h='<h2 id="dt">Set Up Classroom</h2><p class="lead">'+(ex?'Choose the classroom you want to add users to.':'Enter the classroom details. You can add users next, or skip that and do it later.')+'</p>'+wzStepper();
+ if(has)h+='<div class="seg" role="tablist"><button type="button" role="tab" data-wzk="new" aria-selected="'+!ex+'">Create new classroom</button><button type="button" role="tab" data-wzk="existing" aria-selected="'+ex+'">Add users to existing classroom</button></div>';
+ h+='<div class="banner" id="bn" role="alert"></div><form id="rf" novalidate>';
+ if(ex){
+  h+=sel('ex','Classroom',DB.rooms.map(function(r){return opt(r.id,r.name+' · '+r.course,r.id===WZ.roomId)}).join(''),1)+'<div id="exinfo"></div>'+
+   '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="submit" class="btn">Next: Add users'+ICO.arr+'</button></div>';
+ }else{
+  h+=inp('rn','Room name','text','e.g. MCA Batch A – Programming Lab',1,d.rn)+
+   '<div class="two">'+inp('cc','Course code','text','e.g. MCA301',1,d.cc)+sel('pg','Programme',PROGS.map(function(p){return opt(p,p,p===d.pg)}).join(''),1)+'</div>'+
+   inp('sn','Subject name','text','e.g. Programming Laboratory',1,d.sn)+inp('bt','Section / batch (optional)','text','e.g. Batch A',0,d.bt)+
+   '<p class="hint" style="margin:-4px 0 14px">A unique join code is generated when the classroom is created.</p>'+
+   '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="button" class="btn alt" data-wz="only">Create classroom only</button><button type="submit" class="btn">Next: Add users'+ICO.arr+'</button></div>';
+ }
+ return h+'</form>';
+}
+function exInfo(){
+ var r=roomOf($('#ex').value),b=$('#exinfo');if(!b)return;
+ b.innerHTML=r?'<div class="dl info" style="margin-bottom:14px"><div><dt>Course code</dt><dd>'+esc(r.course)+'</dd></div><div><dt>Subject</dt><dd>'+esc(r.subject)+'</dd></div><div><dt>Programme</dt><dd>'+esc(r.prog)+(r.batch?' · '+esc(r.batch):'')+'</dd></div><div><dt>Students</dt><dd>'+stuIn(r.id).length+'</dd></div></div>':'';
+}
+function readDraft(){
+ if(!$('#rn'))return;
+ WZ.draft={rn:$('#rn').value.trim(),cc:$('#cc').value.trim().toUpperCase(),pg:$('#pg').value,sn:$('#sn').value.trim(),bt:$('#bt').value.trim()};
+}
+function bindStep1(){
+ $('#rf').addEventListener('submit',function(e){e.preventDefault();wzNext()});
+ if(WZ.kind==='existing'){exInfo();$('#ex').addEventListener('change',exInfo)}
+}
+function wzValidateDraft(){
+ clr();readDraft();var d=WZ.draft,ok=true;
+ if(!d.rn)ok=bad('rn','Enter a room name.');
+ if(!d.cc)ok=bad('cc','Enter the course code.');else if(!/^[A-Z0-9-]{3,12}$/.test(d.cc))ok=bad('cc','Use 3–12 letters or digits.');
+ if(!d.sn)ok=bad('sn','Enter the subject name.');
+ if(!ok)return false;
+ if(DB.rooms.some(function(r){return r.course===d.cc&&(r.batch||'').toLowerCase()===d.bt.toLowerCase()&&r.prog===d.pg})){var b=$('#bn');b.textContent='A room for '+d.cc+(d.bt?' ('+d.bt+')':'')+' already exists.';b.classList.add('on');return false}
+ return true;
+}
+function wzNext(){
+ if(WZ.kind==='existing'){var id=$('#ex').value;if(!roomOf(id)){bad('ex','Choose a classroom.');return}WZ.roomId=id;}
+ else if(!wzValidateDraft())return;
+ UM={mode:'single',x:{stage:'start'},flash:''};WZ.step=2;drawWZ();
+}
+function wzOnly(){
+ if(!wzValidateDraft())return;
+ var r=wzCommit();closeM();location.hash='#rooms';render();toast('Classroom created · code '+r.joinCode);
+}
+function wzBack(){UM={mode:'single',x:{stage:'start'},flash:''};WZ.step=1;drawWZ()}
+function wzFinish(){
+ var made=false,r;
+ if(WZ.kind==='new'&&!WZ.created){r=wzCommit();made=true}
+ else r=roomOf(WZ.roomId);
+ var n=WZ.added;closeM();
+ if(WZ.created||made){location.hash='#rooms';render();toast('Classroom created · code '+r.joinCode+(n?' · '+n+' user'+(n===1?'':'s')+' added':''))}
+ else{render();if(n)toast(n+' user'+(n===1?'':'s')+' added')}
+}
+/* ---- Step 2 ---- */
+function wzStep2(){
+ var c=wzInfo(),fresh=WZ.kind==='new'&&!WZ.created;
+ return '<h2 id="dt">Set Up Classroom</h2><p class="lead">Add one account, or import many students from an Excel file.'+(fresh?' Or skip this and add users later.':'')+'</p>'+wzStepper()+
+  '<div class="dl info" style="margin-bottom:6px"><div><dt>Classroom</dt><dd>'+esc(c.name)+'</dd></div><div><dt>Course code</dt><dd>'+esc(c.course)+'</dd></div><div><dt>Programme</dt><dd>'+esc(c.prog)+(c.batch?' · '+esc(c.batch):'')+'</dd></div><div><dt>Subject</dt><dd>'+esc(c.subject)+'</dd></div></div>'+
+  '<p class="hint" style="margin:0 0 16px">Students you add are placed in this classroom, so programme, course and room are not asked again.</p>'+
+  '<div class="seg" role="tablist"><button type="button" role="tab" data-um="single" aria-selected="true">Single user</button><button type="button" role="tab" data-um="excel" aria-selected="false">Add Students using Excel</button></div><div id="umbody"></div>'+
+  '<div class="foot wf">'+(WZ.created?'':'<button type="button" class="btn alt" data-wz="back" style="margin-right:auto">Back</button>')+
+  '<button type="button" class="btn'+(fresh?' alt':'')+'" data-wz="finish">'+(fresh?'Skip &amp; create classroom':'Finish')+'</button></div>';
+}
+function drawUM(){
+ document.querySelectorAll('[data-um]').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.um===UM.mode))});
+ $('#umbody').innerHTML=UM.mode==='single'?singleForm():excelView();
+ if(UM.mode==='single')bindSingle();
+}
+function singleForm(){
+ var fl=UM.flash;UM.flash='';
+ return (fl?'<div class="banner on okb" role="status">'+esc(fl)+'</div>':'')+'<div class="banner" id="bn" role="alert"></div><form id="uf" novalidate>'+
+  sel('u-role','User role',opt('student','Student',1)+opt('teacher','Teacher'),1,'Administrator accounts cannot be created here.')+
+  inp('un','Full name','text','Full name',1)+inp('ue','Email / username','text','name@labora.edu',1)+inp('up','Password','password','At least 8 characters',1,'','Hashed by the server. Never stored or shown in plain text.')+
+  '<div id="roleFields"></div><div class="foot" style="margin-top:0"><button class="btn" type="submit" id="ugo">Add user</button></div></form>';
+}
+function roleFields(role){
+ if(role==='teacher')return inp('ud','Department (optional)','text','e.g. Computer Applications',0)+'<div class="hint" style="margin:-6px 0 14px">Teacher accounts receive teacher permissions only and are not tied to this classroom.</div>';
+ return inp('ug','Register number','text','e.g. MCA24020',1);
+}
+function bindSingle(){
+ var set=function(){$('#roleFields').innerHTML=roleFields($('#u-role').value)};
+ set();
+ $('#u-role').addEventListener('change',set);
+ $('#uf').addEventListener('submit',function(e){e.preventDefault();clr();
+  var role=$('#u-role').value,n=$('#un').value.trim(),m=$('#ue').value.trim().toLowerCase(),p=$('#up').value,ok=true;
+  if(!n)ok=bad('un','Enter the full name.');
+  if(!m)ok=bad('ue','Enter an email or username.');else if(m.length<3||/\s/.test(m))ok=bad('ue','Use at least 3 characters, no spaces.');
+  if(p.length<8)ok=bad('up','Password must be at least 8 characters.');
+  var reg='';
+  if(role==='student'){reg=$('#ug').value.trim().toUpperCase();if(!reg)ok=bad('ug','Enter the register number.')}
+  if(!ok)return;
+  var why=dupWhy(m,m,reg);
+  if(why){var b=$('#bn');b.textContent=why+' Duplicate accounts are not created.';b.classList.add('on');return}
+  if(role==='teacher'){DB.teachers.push({id:uid('t'),name:n,email:m,dept:($('#ud').value||'').trim()});save();WZ.added++;UM.flash='Teacher account created for '+n+'. Add another or finish.'}
+  else{var r=wzCommit(),c=wzInfo();DB.students.push({id:uid('s'),name:n,email:m,username:m,reg:reg,prog:r.prog,rooms:[r.id],status:'active'});save();WZ.added++;UM.flash=n+' added to '+r.name+'. Add another or finish.'}
+  render();drawWZ();
+ });
+}
+
+function opt(v,l,sel){return '<option value="'+esc(v)+'"'+(sel?' selected':'')+'>'+esc(l)+'</option>'}
+function inp(id,label,type,ph,req,val,hint){return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(req?' <em aria-hidden="true">*</em>':'')+'</label><input class="inp" id="'+id+'" type="'+type+'" placeholder="'+esc(ph||'')+'" value="'+esc(val||'')+'" autocomplete="off" aria-describedby="m-'+id+'">'+(hint?'<div class="hint">'+hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>'}
+function sel(id,label,opts,req,hint){return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(req?' <em aria-hidden="true">*</em>':'')+'</label><select class="inp" id="'+id+'" aria-describedby="m-'+id+'">'+opts+'</select>'+(hint?'<div class="hint">'+hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>'}
+function dupWhy(email,user,reg){
+ var all=DB.students.concat(DB.teachers.map(function(t){return {email:t.email,username:t.email,reg:''}})),w=[];
+ all.forEach(function(s){
+  if(email&&String(s.email).toLowerCase()===email&&w.indexOf('email')<0)w.push('email');
+  if(user&&String(s.username||s.email).toLowerCase()===user&&w.indexOf('username')<0)w.push('username');
+  if(reg&&s.reg&&String(s.reg).toUpperCase()===reg&&w.indexOf('register number')<0)w.push('register number')});
+ return w.length?'This '+w.join(' / ')+' is already registered.':'';
+}
+/* ---- Excel import ---- */
+var STEPS=['Download template','Upload file','Preview data','Validation results','Confirm import','Import summary'];
+function stepper(cur){return '<ol class="stp" aria-label="Import steps">'+STEPS.map(function(s,i){var n=i+1;return '<li class="'+(n<cur?'done':n===cur?'cur':'')+'"'+(n===cur?' aria-current="step"':'')+'><i>'+(n<cur?'✓':n)+'</i><span>'+s+'</span></li>'}).join('')+'</ol>'}
+function excelView(){
+ var x=UM.x;
+ if(x.stage==='start')return stepper(1)+'<div class="xbox"><div><b>1 · Download Excel Template</b><p class="sub" style="margin:2px 0 0">Columns: Student Name, Student Email, Username (optional), Register Number. Programme, course and classroom come from Step 1, so they are not needed in the file. No passwords are collected. Each student sets their own through a secure link.</p></div><button type="button" class="btn alt" data-xl="tpl">'+ICO.dl+'Download Excel Template</button></div>'+
+  '<div class="xbox col"><b>2 · Upload Excel File</b><label class="drop" id="drop"><input class="vh" type="file" id="xf" accept=".xlsx,.xls"><span class="ic">'+ICO.up+'</span><span><b>Choose an .xlsx or .xls file</b><br><small>or drop it here</small></span></label></div>';
+ if(x.stage==='preview'){
+  var okN=x.rows.filter(function(r){return r.ok}).length,badN=x.rows.length-okN;
+  if(x.hdr&&x.hdr.length)return stepper(2)+'<div class="banner on" role="alert"><b>Column headers do not match the template.</b><br>'+x.hdr.map(esc).join('<br>')+'</div><div class="foot"><button type="button" class="btn alt" data-xl="reset">Choose another file</button><button type="button" class="btn alt" data-xl="tpl">'+ICO.dl+'Download Template</button></div>';
+  return stepper(5)+'<div class="xsum"><span><b>'+esc(x.file)+'</b></span><span class="st a">'+okN+' valid</span><span class="st '+(badN?'r':'p')+'">'+badN+' with errors</span></div>'+
+  (badN?'<div class="verr"><b>Validation results</b><ul>'+x.rows.filter(function(r){return !r.ok}).map(function(r){return '<li><b>Row '+r.n+':</b> '+esc(r.why)+'</li>'}).join('')+'</ul></div>':'<p class="sub" style="margin:0 0 12px">All rows passed validation.</p>')+
+  '<div class="tw"><table class="tbl"><thead><tr><th>Row</th><th>Name</th><th>Email</th><th>Username</th><th>Reg. no.</th><th>Prog.</th><th>Room</th><th>Status</th></tr></thead><tbody>'+
+  x.rows.map(function(r){return '<tr class="'+(r.ok?'':'bad')+'"><td>'+r.n+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.user)+'</td><td>'+esc(r.reg)+'</td><td>'+esc(r.prog)+'</td><td>'+esc(r.roomName||r.code)+'</td><td>'+(r.ok?'<span class="st a">Valid</span>':'<span class="st r">Error</span>')+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  '<div class="foot"><button type="button" class="btn alt" data-xl="reset">Choose another file</button><button type="button" class="btn" data-xl="go"'+(okN?'':' disabled')+'>Confirm Import ('+okN+')</button></div>';
+ }
+ var s=x.sum;
+ return stepper(6)+'<div class="xsum"><span class="st a">'+s.added+' student'+(s.added===1?'':'s')+' added</span><span class="st '+(s.failed?'r':'p')+'">'+s.failed+' row'+(s.failed===1?'':'s')+' failed</span></div>'+
+  (s.failed?'<div class="verr"><b>Rows not imported</b><ul>'+s.list.map(function(r){return '<li><b>Row '+r.n+':</b> '+esc(r.why)+'</li>'}).join('')+'</ul></div>':'')+
+  '<p class="sub" style="margin:0 0 4px">New accounts are created with the student role and an invitation to set a password. No passwords were stored.</p><div class="foot"><button type="button" class="btn alt" data-xl="reset">Import another file</button></div>';
+}
+function cell(v){return String(v==null?'':v).trim()}
+function parseSheet(file){
+ if(!window.XLSX){toast('Excel reader could not load. Check your connection.');return}
+ var fr=new FileReader();
+ fr.onerror=function(){toast('Could not read that file.')};
+ fr.onload=function(){
+  try{
+   var wb=XLSX.read(fr.result,{type:'array'}),name=wb.SheetNames.indexOf('Students')>-1?'Students':wb.SheetNames[0],
+   aoa=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false});
+   UM.x={stage:'preview',file:file.name,rows:[],hdr:[]};
+   var hdr=(aoa[0]||[]).map(function(h){return cell(h).toLowerCase()}),idx={},miss=[];
+   HEAD.concat(['Programme','Room Code']).forEach(function(h){idx[h]=hdr.indexOf(h.toLowerCase())});
+   HEAD.forEach(function(h){if(idx[h]<0&&h!=='Username')miss.push('Missing required column: '+h)});
+   if(miss.length){UM.x.hdr=miss;drawUM();return}
+   var seen={email:{},user:{},reg:{}};
+   for(var i=1;i<aoa.length;i++){
+    var a=aoa[i];if(!a.some(function(c){return cell(c)!==''}))continue;
+    var g=function(h){return idx[h]<0?'':cell(a[idx[h]])};
+    var r={n:i+1,name:g('Student Name'),email:g('Student Email').toLowerCase(),user:g('Username').toLowerCase(),reg:g('Register Number').toUpperCase(),prog:g('Programme'),code:g('Room Code').toUpperCase()},w=[];
+    if(!r.user)r.user=r.email;
+    if(!r.name)w.push('Student Name is missing');
+    if(!r.email)w.push('Student Email is missing');else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email))w.push('Student Email is not a valid address');
+    if(r.user&&(r.user.length<3||/\s/.test(r.user)))w.push('Username needs 3+ characters and no spaces');
+    if(!r.reg)w.push('Register Number is missing');
+    var info=wzInfo(),pm=PROGS.filter(function(p){return p.toLowerCase()===r.prog.toLowerCase()})[0];
+    if(r.prog){if(!pm)w.push('Programme must be MCA or MSc');else if(pm!==info.prog)w.push('Programme '+pm+' does not match classroom programme '+info.prog)}
+    if(r.code&&WZ.roomId&&roomOf(WZ.roomId)&&roomOf(WZ.roomId).joinCode!==r.code)w.push('Room Code \"'+r.code+'\" does not match this classroom');
+    r.prog=info.prog;r.roomName=info.name;
+    var d=dupWhy(r.email,r.user,r.reg);if(d)w.push(d.replace(' is already registered.',' already registered'));
+    [['email','Email'],['user','Username'],['reg','Register Number']].forEach(function(k){var v=r[k[0]];if(!v)return;if(seen[k[0]][v])w.push(k[1]+' repeats row '+seen[k[0]][v]);else seen[k[0]][v]=r.n});
+    r.ok=!w.length;r.why=w.join('; ');UM.x.rows.push(r);
+   }
+   if(!UM.x.rows.length){UM.x.hdr=['The file has no student rows below the header.']}
+   drawUM();
+  }catch(err){UM.x={stage:'start'};drawUM();toast('That file could not be read as Excel.')}
+ };
+ fr.readAsArrayBuffer(file);
+}
+function importNow(){
+ var x=UM.x,added=0,fail=[];
+ x.rows.forEach(function(r){
+  if(!r.ok){fail.push({n:r.n,why:r.why});return}
+  var d=dupWhy(r.email,r.user,r.reg);
+  if(d){fail.push({n:r.n,why:d});return}
+  var room=wzCommit();
+  DB.students.push({id:uid('s'),name:r.name,email:r.email,username:r.user,reg:r.reg,prog:room.prog,rooms:[room.id],status:'invited'});added++;
+ });
+ WZ.added+=added;save();UM.x={stage:'summary',sum:{added:added,failed:fail.length,list:fail}};render();drawWZ();
+}
+function saveFile(name,data){
+ return Promise.resolve().then(function(){return window.claude&&window.claude.use?window.claude.use('downloads'):null}).catch(function(){return null}).then(function(D){
+  if(D)return D.save({filename:name,data:data}).then(function(){toast('Saved '+name)},function(e){if(!e||e.code!=='declined')toast('Could not save the file here.')});
+  var b=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();
+ });
+}
+function downloadTemplate(){
+ if(!window.XLSX){toast('Excel library could not load.');return}
+ var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([HEAD]);ws['!cols']=HEAD.map(function(){return {wch:22}});XLSX.utils.book_append_sheet(wb,ws,'Students');
+ var ins=[['Column','Required','Notes'],['Student Name','Yes','Full name'],['Student Email','Yes','Unique. Used to sign in'],['Username','No','Optional. Defaults to the email'],['Register Number','Yes','Unique per student'],['Programme / Room Code','No','Not needed. Every student is added to the classroom below'],['Passwords','—','Not collected. Students set their own via a secure link'],[],['This classroom','Room code','Programme'],[wzInfo().name,wzInfo().code||'Generated when created',wzInfo().prog]];
+ var w2=XLSX.utils.aoa_to_sheet(ins);w2['!cols']=[{wch:38},{wch:14},{wch:46}];XLSX.utils.book_append_sheet(wb,w2,'Instructions');
+ saveFile('labora-students-template.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
+}
+
+/* ================= Practical builder ================= */
+var LANGS=['Python','Java','C','C++','JavaScript'];
+var SUBTYPES={code:'Source code only',code_output:'Source code and output',file:'Code file upload'};
+var REQS=[['aim','Aim'],['algorithm','Algorithm'],['code','Source code'],['output','Output'],['result','Result']];
+var BLD=null,BKEY=null,BTAB='basic';
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function blankP(room){var n=0;DB.practicals.forEach(function(p){if(p.room===room&&p.exp>n)n=p.exp});
+ return {id:null,room:room,exp:n+1,title:'',lang:'Python',status:'draft',
+  desc:{problem:'',aim:'',objectives:'',input:'',output:'',constraints:'',sampleIn:'',sampleOut:'',extra:''},
+  code:{starter:'',structure:'',tests:[{in:'',out:'',hidden:false}],time:2,mem:256,cmp:'trim'},
+  sub:{instructions:'',type:'code_output',deadline:'',marks:'',criteria:[],required:['aim','code','output']}}}
+function md(s){var h=esc(s||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>'),out=[],list=false;
+ h.split('\n').forEach(function(l){if(/^\s*[-•] /.test(l)){if(!list){out.push('<ul>');list=true}out.push('<li>'+l.replace(/^\s*[-•] /,'')+'</li>')}else{if(list){out.push('</ul>');list=false}if(l.trim())out.push('<p>'+l+'</p>')}});
+ if(list)out.push('</ul>');return out.join('')}
+function tb(id){return '<div class="tb" role="toolbar" aria-label="Formatting"><button type="button" data-fmt="b" data-for="'+id+'" title="Bold"><b>B</b></button><button type="button" data-fmt="l" data-for="'+id+'" title="Bulleted list">• List</button><button type="button" data-fmt="c" data-for="'+id+'" title="Inline code">&lt;/&gt; Code</button></div>'}
+function ta(id,label,rows,val,o){o=o||{};return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(o.req?' <em aria-hidden="true">*</em>':'')+'</label>'+(o.rich?tb(id):'')+'<textarea class="inp ta'+(o.mono?' mono':'')+'" id="'+id+'" rows="'+rows+'" placeholder="'+esc(o.ph||'')+'" spellcheck="'+(o.mono?'false':'true')+'">'+esc(val||'')+'</textarea>'+(o.hint?'<div class="hint">'+o.hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>'}
+function testRow(t,i){return '<div class="tc"><div class="tch"><b>Test case '+(i+1)+'</b><label class="chk2"><input type="checkbox" class="t-h"'+(t.hidden?' checked':'')+'> Hidden</label><button type="button" class="btn no sm" data-deltc="'+i+'" aria-label="Remove test case '+(i+1)+'">Remove</button></div><div class="two"><div class="f"><label>Input</label><textarea class="inp ta mono t-in" rows="3" spellcheck="false">'+esc(t.in)+'</textarea></div><div class="f"><label>Expected output</label><textarea class="inp ta mono t-out" rows="3" spellcheck="false">'+esc(t.out)+'</textarea></div></div></div>'}
+function critRow(c,i){return '<div class="cr"><input class="inp cr-n" placeholder="Criterion, e.g. Correct output" value="'+esc(c.name)+'" aria-label="Criterion '+(i+1)+'"><input class="inp cr-m" type="number" min="0" step="0.5" placeholder="Marks" value="'+esc(c.marks)+'" aria-label="Marks"><button type="button" class="btn alt sm" data-delcr="'+i+'" aria-label="Remove criterion '+(i+1)+'">Remove</button></div>'}
+function roomInfoHTML(p){var r=roomOf(p.room);return r?'<div class="dl info"><div><dt>Subject</dt><dd>'+esc(r.subject)+'</dd></div><div><dt>Course code</dt><dd>'+esc(r.course)+'</dd></div><div><dt>Programme</dt><dd>'+esc(r.prog)+(r.batch?' · '+esc(r.batch):'')+'</dd></div><div><dt>Students who will see it</dt><dd>'+stuIn(r.id).length+'</dd></div></div>':''}
+function vBuilder(rid,pid){
+ var key=rid+'/'+pid;
+ if(BKEY!==key){var p0=pid==='new'?null:DB.practicals.filter(function(x){return x.id===pid})[0];
+  if(pid!=='new'&&!p0)return '<div class="empty"><h3>Practical not found</h3><p>It may have been deleted.</p><a class="btn" href="#rooms">Back to My Classrooms</a></div>';
+  if(!roomOf(rid)&&pid==='new')return '<div class="empty"><h3>Room not found</h3><a class="btn" href="#rooms">Back to My Classrooms</a></div>';
+  BKEY=key;BLD=p0?clone(p0):blankP(rid)}
+ var p=BLD,d=p.desc,c=p.code,s=p.sub,room=roomOf(p.room)||roomOf(rid),edit=!!p.id;
+ var T=[['basic','Basic Info'],['code','Code'],['sub','Submission']];
+ var roomOpts=DB.rooms.map(function(r){return opt(r.id,r.course+' · '+r.subject+' — '+r.name,r.id===p.room)}).join('');
+ return '<nav class="crumb" aria-label="Breadcrumb"><a href="#rooms">My Classrooms</a><span aria-hidden="true">/</span><a href="#room/'+esc(p.room)+'">'+esc(room?room.name:'Room')+'</a><span aria-hidden="true">/</span><span>'+(edit?'Edit':'Create')+' Practical</span></nav>'+
+ '<div class="rhead"><div><h1 class="t">'+(edit?'Edit Practical':'Create Practical')+'</h1><p class="sub">Students see a practical only after it is published to their room.</p></div><span class="st '+(p.status==='published'?'a':'p')+'">'+(p.status==='published'?'Published':'Draft')+'</span></div>'+
+ '<form id="bform" novalidate autocomplete="off"><div class="tabs" role="tablist" aria-label="Practical sections">'+T.map(function(t,i){return '<button type="button" role="tab" id="tab-'+t[0]+'" data-btab="'+t[0]+'" aria-selected="'+(BTAB===t[0])+'"><i>'+(i+1)+'</i>'+t[1]+'</button>'}).join('')+'</div>'+
+ '<div class="panel bp" id="pane-basic" role="tabpanel"'+(BTAB==='basic'?'':' hidden')+'>'+
+  sel('b-room','Subject / room',roomOpts,1,'Subject, course code and programme are taken from the selected room.')+'<div id="b-info">'+roomInfoHTML(p)+'</div>'+
+  '<div class="two" style="margin-top:16px">'+inp('b-exp','Experiment number','number','1',1,p.exp)+sel('b-lang','Programming language',LANGS.map(function(l){return opt(l,l,l===p.lang)}).join(''),1)+'</div>'+
+  inp('b-title','Practical title','text','e.g. Reverse a string',1,p.title)+
+  '<h3 class="sh">Practical description</h3>'+
+  ta('d-problem','Problem statement',8,d.problem,{req:1,rich:1,ph:'Describe what the student must solve.'})+ta('d-constraints','Constraints (optional)',2,d.constraints)+
+  '<div class="two">'+ta('d-sampleIn','Sample input',3,d.sampleIn,{mono:1})+ta('d-sampleOut','Sample output',3,d.sampleOut,{mono:1})+'</div>'+ta('d-extra','Additional instructions (optional)',3,d.extra,{rich:1})+'</div>'+
+ '<div class="panel bp" id="pane-code" role="tabpanel"'+(BTAB==='code'?'':' hidden')+'>'+
+  '<div class="f"><label>Programming language</label><div class="ro" id="c-lang">'+esc(p.lang)+'</div><div class="hint">Change it on the Basic Info tab.</div></div>'+
+  ta('c-starter','Starter code / template',8,c.starter,{mono:1,ph:'Code the student starts with'})+ta('c-structure','Expected code structure (optional)',3,c.structure,{hint:'For example: must define a function <code>reverse(s)</code>.'})+
+  '<h3 class="sh">Test cases</h3><div class="f" id="f-tests"><div id="tcs">'+c.tests.map(testRow).join('')+'</div><div class="msg" id="m-tests" role="alert"></div></div><button type="button" class="btn alt sm" data-addtc>'+ICO.plus+'Add test case</button><p class="hint" style="margin-top:10px">Visible test cases are shown to students as samples. Hidden ones are used only when the submission is evaluated by the execution engine.</p></div>'+
+ '<div class="panel bp" id="pane-sub" role="tabpanel"'+(BTAB==='sub'?'':' hidden')+'>'+
+  ta('s-instr','Submission instructions',4,s.instructions,{rich:1,ph:'How should students complete and submit?'})+
+  '<div class="two">'+inp('s-dl','Deadline (optional)','datetime-local','',0,s.deadline)+inp('s-marks','Maximum marks (optional)','number','e.g. 10',0,s.marks)+'</div>'+
+  '<h3 class="sh">Evaluation criteria (optional)</h3><div class="f" id="f-crit"><div id="crs">'+s.criteria.map(critRow).join('')+'</div><div class="msg" id="m-crit" role="alert"></div></div><button type="button" class="btn alt sm" data-addcr>'+ICO.plus+'Add criterion</button>'+
+  '<h3 class="sh">Required submission details</h3><div class="reqs">'+REQS.map(function(r){return '<label class="chk2"><input type="checkbox" class="req" value="'+r[0]+'"'+(s.required.indexOf(r[0])>-1?' checked':'')+'> '+r[1]+'</label>'}).join('')+'</div></div>'+
+ '<div class="banner" id="berr" role="alert"></div>'+
+ '<div class="bact"><button type="button" class="btn alt" data-bact="draft">Save as Draft</button><span class="sp"></span><button type="button" class="btn alt" data-bact="prev">Preview Practical</button><button type="button" class="btn" data-bact="pub">Publish Practical</button></div></form>';
+}
+function g(id){var e=$('#'+id);return e?e.value:''}
+function readB(){
+ var b=BLD;if(!$('#bform'))return b;
+ b.room=g('b-room');b.exp=parseInt(g('b-exp'),10)||'';b.title=g('b-title').trim();b.lang=g('b-lang');
+ ['problem','constraints','sampleIn','sampleOut','extra'].forEach(function(k){b.desc[k]=g('d-'+k)});
+ var c=b.code;c.starter=g('c-starter');c.structure=g('c-structure');
+ if(!(+c.time>0))c.time=2;if(!(+c.mem>0))c.mem=256;if(!c.cmp)c.cmp='trim';
+ c.tests=[].map.call(document.querySelectorAll('.tc'),function(r){return {in:r.querySelector('.t-in').value,out:r.querySelector('.t-out').value,hidden:r.querySelector('.t-h').checked}});
+ var s=b.sub;s.instructions=g('s-instr');if(!s.type)s.type='code_output';s.deadline=g('s-dl');s.marks=g('s-marks');
+ s.criteria=[].map.call(document.querySelectorAll('.cr'),function(r){return {name:r.querySelector('.cr-n').value,marks:r.querySelector('.cr-m').value}});
+ s.required=[].map.call(document.querySelectorAll('.req:checked'),function(x){return x.value});
+ return b;
+}
+function validateP(p){
+ var e=[],num=function(v){return v!==''&&!isNaN(+v)};
+ if(!roomOf(p.room))e.push({tab:'basic',id:'b-room',msg:'Choose a subject / room.'});
+ if(!(p.exp>0))e.push({tab:'basic',id:'b-exp',msg:'Enter an experiment number (1 or more).'});
+ else if(DB.practicals.some(function(x){return x.room===p.room&&x.exp===p.exp&&x.id!==p.id}))e.push({tab:'basic',id:'b-exp',msg:'Experiment '+p.exp+' already exists in this room.'});
+ if(!p.title)e.push({tab:'basic',id:'b-title',msg:'Enter the practical title.'});
+ if(!p.desc.problem.trim())e.push({tab:'basic',id:'d-problem',msg:'Write the problem statement.'});
+ var tests=p.code.tests,filled=tests.filter(function(t){return t.out.trim()!==''});
+ if(!filled.length)e.push({tab:'code',id:'tests',msg:'Add at least one test case with an expected output.'});
+ else if(tests.some(function(t){return t.out.trim()===''&&t.in.trim()!==''}))e.push({tab:'code',id:'tests',msg:'Every test case needs an expected output.'});
+ var s=p.sub;
+ if(s.marks!==''&&!(num(s.marks)&&+s.marks>0))e.push({tab:'sub',id:'s-marks',msg:'Maximum marks must be a positive number.'});
+ if(s.criteria.length){
+  if(s.criteria.some(function(c){return !c.name.trim()||!num(c.marks)}))e.push({tab:'sub',id:'crit',msg:'Every criterion needs a name and marks.'});
+  else if(num(s.marks)){var sum=s.criteria.reduce(function(a,c){return a+(+c.marks)},0);if(Math.abs(sum-(+s.marks))>1e-9)e.push({tab:'sub',id:'crit',msg:'Criteria add up to '+sum+' but maximum marks is '+s.marks+'.'})}}
+ return e;
+}
+function showB(tab){if(tab==='desc')tab='basic';BTAB=tab;['basic','code','sub'].forEach(function(k){var p=$('#pane-'+k),b=$('#tab-'+k);if(p)p.hidden=k!==tab;if(b)b.setAttribute('aria-selected',String(k===tab))})}
+function showErrors(errs){
+ clr();document.querySelectorAll('.tabs .err').forEach(function(x){x.classList.remove('err')});
+ errs.forEach(function(x){var f=$('#f-'+x.id);if(f){f.classList.add('bad');$('#m-'+x.id).textContent=x.msg}var t=$('#tab-'+x.tab);if(t)t.classList.add('err')});
+ var b=$('#berr');if(errs.length){b.innerHTML='<b>Fix '+errs.length+' issue'+(errs.length===1?'':'s')+' before publishing:</b><ul>'+errs.map(function(x){return '<li>'+esc(x.msg)+'</li>'}).join('')+'</ul>';b.classList.add('on');showB(errs[0].tab);var f=$('#f-'+errs[0].id);if(f)f.scrollIntoView({block:'center'})}
+}
+function persistP(p){
+ if(p.id){var i=DB.practicals.findIndex(function(x){return x.id===p.id});if(i>-1)DB.practicals[i]=clone(p);else DB.practicals.push(clone(p))}
+ else{p.id=uid('p');DB.practicals.push(clone(p))}
+ save();
+}
+function studentView(p){
+ var r=roomOf(p.room)||{},d=p.desc,c=p.code,s=p.sub,sec=function(t,b){return b&&String(b).trim()?'<section class="pvs"><h4>'+t+'</h4>'+b+'</section>':''};
+ var vis=c.tests.filter(function(t){return !t.hidden&&t.out.trim()!==''}),hid=c.tests.filter(function(t){return t.hidden&&t.out.trim()!==''}).length;
+ var sample=(d.sampleIn||d.sampleOut?'<div class="two"><div><small>Input</small><pre class="src">'+esc(d.sampleIn)+'</pre></div><div><small>Output</small><pre class="src">'+esc(d.sampleOut)+'</pre></div></div>':'')+
+  vis.map(function(t,i){return '<div class="two"><div><small>Test '+(i+1)+' input</small><pre class="src">'+esc(t.in)+'</pre></div><div><small>Expected output</small><pre class="src">'+esc(t.out)+'</pre></div></div>'}).join('');
+ var crit=s.criteria.length?'<ul>'+s.criteria.map(function(x){return '<li>'+esc(x.name)+' — '+esc(x.marks)+' marks</li>'}).join('')+'</ul>':'';
+ var req=REQS.filter(function(x){return s.required.indexOf(x[0])>-1}).map(function(x){return x[1]}).join(', ');
+ var dl=s.deadline?new Date(s.deadline).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'';
+ return '<div class="pv"><div class="pvh"><span class="code">'+esc(r.course||'')+'</span><h3>Exp '+esc(p.exp)+' · '+esc(p.title||'Untitled practical')+'</h3><div class="tag"><span class="pill">'+esc(p.lang)+'</span>'+(s.marks?'<span class="pill">'+esc(s.marks)+' marks</span>':'')+(dl?'<span class="pill">Due '+esc(dl)+'</span>':'')+'</div></div>'+
+  sec('Problem statement',md(d.problem))+sec('Constraints',md(d.constraints))+sec('Samples',sample)+
+  (hid?'<p class="hint">'+hid+' hidden test case'+(hid===1?'':'s')+' will be used when your program is evaluated.</p>':'')+sec('Additional instructions',md(d.extra))+
+  sec('Starter code','<pre class="src">'+esc(c.starter)+'</pre>')+sec('Expected structure',md(c.structure))+
+  sec('How to submit',md(s.instructions)+(req?'<p><b>Include:</b> '+esc(req)+'</p>':'')+(crit?'<p><b>Evaluation</b></p>'+crit:''))+'</div>';
+}
+function delModal(pid){
+ var p=DB.practicals.filter(function(x){return x.id===pid})[0];if(!p)return;
+ var n=DB.subs.filter(function(s){return s.prac===pid}).length;
+ modal('<h2 id="dt">Delete this practical?</h2><p class="lead">You are deleting <b>Exp '+esc(p.exp)+' · '+esc(p.title||'Untitled practical')+'</b> from '+esc((roomOf(p.room)||{}).name||'this room')+'.</p>'+
+  '<div class="note">'+(n?'<b>'+n+' student submission'+(n===1?'':'s')+'</b> exist for it. They are <b>kept</b> as archived records with the practical title, so no student work or lab record is lost. Only the practical itself is removed, and students will no longer see it.':'No student submissions exist for this practical. Students will no longer see it.')+' Subjects, rooms and students are not affected.</div>'+
+  '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="button" class="btn danger" data-confirmdel="'+pid+'">Delete practical</button></div>');
+}
+function doDelete(pid){
+ var p=DB.practicals.filter(function(x){return x.id===pid})[0];if(!p)return;
+ DB.subs.forEach(function(s){if(s.prac===pid){s.pracTitle='Exp '+p.exp+' · '+(p.title||'Untitled practical')+' (deleted)';s.prac=null}});
+ DB.practicals=DB.practicals.filter(function(x){return x.id!==pid});save();closeM();rerenderKeep();toast('Practical deleted');
+}
+
+/* routing + events */
+function render(){
+ var h=(location.hash||'#rooms').slice(1).split('/');
+ $('#root').innerHTML=shell(h[0]==='room'?vRoom(h[1]):h[0]==='practical'?vBuilder(h[1],h[2]||'new'):vRooms());window.scrollTo(0,0);
+}
+function rerenderKeep(){var y=scrollY;render();scrollTo(0,y)}
+window.addEventListener('hashchange',function(){var h=(location.hash||'').split('/');if(h[0]!=='#room'){}FILT='all';OPEN={};BKEY=null;render()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#ov'))closeM()});
+document.addEventListener('click',function(e){
+ var t=e.target.closest('button,a');if(!t)return;
+ if(t.hasAttribute('data-close'))return closeM();
+ if(t.id==='so')return toast('Signed out (demo)');
+ if(t.dataset.open)location.hash='#room/'+t.dataset.open;
+ else if(t.dataset.act==='setup')setupModal(t.dataset.room);
+ else if(t.dataset.wzk){readDraft();WZ.kind=t.dataset.wzk;drawWZ()}
+ else if(t.dataset.wz==='next')wzNext();
+ else if(t.dataset.wz==='only')wzOnly();
+ else if(t.dataset.wz==='back')wzBack();
+ else if(t.dataset.wz==='finish')wzFinish();
+ else if(t.dataset.tab){TAB=t.dataset.tab;rerenderKeep()}
+ else if(t.dataset.f){FILT=t.dataset.f;rerenderKeep()}
+ else if(t.dataset.view){OPEN[t.dataset.view]=!OPEN[t.dataset.view];rerenderKeep()}
+ else if(t.dataset.dec){var s=DB.subs.filter(function(x){return x.id===t.dataset.sid})[0];if(s){s.status=t.dataset.dec;save();rerenderKeep();toast('Submission '+t.dataset.dec)}}
+ else if(t.dataset.remove){var rid=location.hash.split('/')[1],st=DB.students.filter(function(x){return x.id===t.dataset.remove})[0];if(st){st.rooms=st.rooms.filter(function(r){return r!==rid});save();rerenderKeep();toast(st.name+' removed from room')}}
+
+ else if(t.dataset.delp)delModal(t.dataset.delp);
+ else if(t.dataset.confirmdel)doDelete(t.dataset.confirmdel);
+ else if(t.dataset.act==='prac'){if(!DB.rooms.length)toast('Set up a classroom first.');else{BTAB='basic';location.hash='#practical/'+DB.rooms[0].id+'/new'}}
+ else if(t.dataset.newp){BTAB='basic';location.hash='#practical/'+t.dataset.newp+'/new'}
+ else if(t.dataset.editp){var ep=DB.practicals.filter(function(x){return x.id===t.dataset.editp})[0];if(ep){BTAB='basic';location.hash='#practical/'+ep.room+'/'+ep.id}}
+ else if(t.dataset.viewp){var vp=DB.practicals.filter(function(x){return x.id===t.dataset.viewp})[0];if(vp)modal('<h2 id="dt" class="vh">Practical preview</h2><p class="lead">'+(vp.status==='published'?'This is what students in the room see.':'Draft. Students cannot see this yet.')+'</p>'+studentView(vp)+'<div class="foot"><button type="button" class="btn alt" data-close>Close</button></div>','wide')}
+ else if(t.dataset.um){UM.mode=t.dataset.um;drawUM()}
+ else if(t.dataset.xl==='tpl')downloadTemplate();
+ else if(t.dataset.xl==='reset'){UM.x={stage:'start'};drawUM()}
+ else if(t.dataset.xl==='go')importNow();
+ else if(t.dataset.btab)showB(t.dataset.btab);
+ else if(t.dataset.fmt){var ta_=$('#'+t.dataset.for);if(ta_){var a_=ta_.selectionStart,b_=ta_.selectionEnd,v_=ta_.value,sel_=v_.slice(a_,b_),k_=t.dataset.fmt,ins;
+   if(k_==='l')ins=(sel_||'item').split('\n').map(function(l){return '- '+l}).join('\n');else{var m_=k_==='b'?'**':'`';ins=m_+(sel_||'text')+m_}
+   ta_.value=v_.slice(0,a_)+ins+v_.slice(b_);ta_.focus();ta_.setSelectionRange(a_,a_+ins.length)}}
+ else if(t.dataset.addtc!==undefined){readB();BLD.code.tests.push({in:'',out:'',hidden:false});rerenderKeep()}
+ else if(t.dataset.deltc){readB();BLD.code.tests.splice(+t.dataset.deltc,1);if(!BLD.code.tests.length)BLD.code.tests.push({in:'',out:'',hidden:false});rerenderKeep()}
+ else if(t.dataset.addcr!==undefined){readB();BLD.sub.criteria.push({name:'',marks:''});rerenderKeep()}
+ else if(t.dataset.delcr){readB();BLD.sub.criteria.splice(+t.dataset.delcr,1);rerenderKeep()}
+ else if(t.dataset.bact){
+  var b=readB();
+  if(t.dataset.bact==='draft'){if(!roomOf(b.room)){showErrors(validateP(b).slice(0,1));return}var was=b.id;b.status='draft';persistP(b);toast('Saved as draft. Students cannot see it yet.');if(!was){BKEY=null;location.hash='#practical/'+b.room+'/'+b.id}else{BKEY=null;render()}}
+  else if(t.dataset.bact==='prev'){modal('<h2 id="dt" class="vh">Practical preview</h2><p class="lead">Preview: this is how students will see it.</p>'+studentView(b)+'<div class="foot"><button type="button" class="btn alt" data-close>Back to editing</button></div>','wide')}
+  else{var errs=validateP(b);showErrors(errs);if(errs.length){toast('Fix '+errs.length+' issue'+(errs.length===1?'':'s')+' to publish');return}
+   b.status='published';persistP(b);TAB='practicals';toast('Published to '+roomOf(b.room).name);BKEY=null;location.hash='#room/'+b.room}}
+ else if(t.dataset.copy){var v=t.dataset.copy;try{navigator.clipboard.writeText(v).then(function(){toast('Room code copied')},function(){toast('Code: '+v)})}catch(x){toast('Code: '+v)}}
+});
+document.addEventListener('change',function(e){
+ var t=e.target;
+ if(t.id==='xf'&&t.files[0]){parseSheet(t.files[0]);t.value=''}
+ if(t.id==='b-room'||t.id==='b-lang'){readB();var i=$('#b-info');if(i)i.innerHTML=roomInfoHTML(BLD);var l=$('#c-lang');if(l)l.textContent=BLD.lang}
+});
+document.addEventListener('dragover',function(e){var d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}});
+document.addEventListener('dragleave',function(e){var d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',function(e){var d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.remove('over');if(e.dataTransfer.files[0])parseSheet(e.dataTransfer.files[0])}});
+document.addEventListener('submit',function(e){e.preventDefault()});
+render();
+</script>
+
+</body></html>
