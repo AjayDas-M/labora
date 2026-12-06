@@ -14,6 +14,7 @@ router.register("departments", acc.DepartmentViewSet, basename="department")
 router.register("batches", acc.BatchViewSet, basename="batch")
 router.register("subjects", acc.SubjectViewSet, basename="subject")
 router.register("users", acc.UserViewSet, basename="user")
+router.register("classrooms", labs.ClassroomViewSet, basename="classroom")
 router.register("practicals", labs.PracticalViewSet, basename="practical")
 router.register("question-sections", labs.QuestionSectionViewSet, basename="question-section")
 router.register("questions", labs.SectionQuestionViewSet, basename="section-question")
@@ -24,6 +25,9 @@ api = [
     path("auth/me/", acc.me),
     path("client-status/", acc.client_status),
     path("college-settings/", acc.college_settings),
+    path("admin/overview/", labs.admin_overview),
+    path("admin/users/<int:pk>/detail/", labs.admin_user_detail),
+    path("admin/sample-record-template/", labs.sample_record_template),
     path("workspace/<int:practical_id>/", labs.workspace),
     path("workspace/<int:practical_id>/save/", labs.workspace_save),
     path("workspace/<int:practical_id>/run/", labs.workspace_run),
@@ -35,11 +39,12 @@ api = [
     path("submissions/<int:pk>/ai-summary/", labs.submission_ai_summary),
     path("records/", labs.record_overview),
     path("records/download/", labs.records_download),
+    path("records/classroom/<int:classroom_id>/", labs.record_classroom),
+    path("records/classroom/<int:classroom_id>/preview/", labs.record_classroom_preview),
     path("records/subject/<int:subject_id>/", labs.record_subject),
     path("records/submission/<int:pk>/", labs.record_single),
     path("reports/subject/<int:subject_id>/", labs.subject_report),
     path("question-sections/<int:pk>/download/", labs.download_section),
-    path("admin/sample-record-template/", labs.sample_record_template),
     path("", include(router.urls)),
 ]
 
@@ -47,12 +52,13 @@ urlpatterns = [
     path("django-admin/", admin.site.urls),
     path("api/", include(api)),
     path("question-portal/", labs.question_portal_view),
+    path("", labs.login_portal_view),
+    path("portal/admin/", labs.admin_portal_view),
+    path("portal/faculty/", labs.faculty_portal_view),
+    path("portal/student/", labs.student_portal_view),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
-# Optional: serve the built React app from Django (single-server test / small installs).
-# Production should serve frontend/dist with Nginx instead (deploy/nginx.conf).
 if settings.FRONTEND_DIST and (settings.FRONTEND_DIST / "index.html").exists():
     urlpatterns += [
         re_path(r"^assets/(?P<path>.*)$", serve, {"document_root": settings.FRONTEND_DIST / "assets"}),
-        re_path(r"^(?!api/|django-admin/|media/).*$", serve, {"document_root": settings.FRONTEND_DIST, "path": "index.html"}),
     ]

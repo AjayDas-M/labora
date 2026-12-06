@@ -1,0 +1,327 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LABORA Sign In</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --navy:#002c49; --navy-2:#0a3d5f; --navy-3:#154d73; --navy-deep:#001829;
+  --slate:#D6DEE4; --slate-1:#e8edf1; --slate-2:#f3f6f8; --slate-3:#b9c6cf;
+  --ink:#002c49; --ink-soft:#4a6479; --white:#ffffff;
+  --display:'Manrope','Segoe UI',system-ui,sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --ease:cubic-bezier(.4,0,.2,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--navy);color:var(--ink);font:400 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #67c3ff;outline-offset:3px}
+svg{display:block}
+[hidden]{display:none!important}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.page{
+  min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+  position:relative;overflow:hidden;
+  padding-block:40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:radial-gradient(960px 580px at 50% 18%, var(--navy-3) 0%, var(--navy-2) 40%, var(--navy) 76%, var(--navy-deep) 100%);
+}
+#webCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.page > *:not(#webCanvas){position:relative;z-index:1}
+.card{
+  width:100%;max-width:440px;background:var(--white);border-radius:24px;padding:40px 36px 34px;
+  border:1px solid rgba(255,255,255,0.25);
+  box-shadow:0 30px 64px -15px rgba(0, 12, 22, 0.78), 0 0 0 1px rgba(0, 44, 73, 0.15);
+}
+.head{text-align:center;display:grid;justify-items:center;gap:6px;margin-bottom:28px}
+.logo{display:flex;align-items:center;gap:11px;margin-bottom:22px}
+.mark{width:46px;height:46px;border-radius:12px;background:var(--navy);color:var(--slate);display:grid;place-items:center}
+.logo b{font:800 20px/1 var(--display);letter-spacing:.16em;color:var(--navy)}
+.head h1{font:800 28px/1.15 var(--display);letter-spacing:-.02em;color:var(--navy)}
+.head p{color:var(--ink-soft);font-size:14.5px}
+form{display:grid;gap:18px}
+.field{display:grid;gap:7px}
+.field label{font:600 13px var(--body);color:var(--navy)}
+.ctl{position:relative}
+.input{
+  width:100%;height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--slate-3);background:var(--slate-2);font-size:15px;color:var(--navy);
+  transition:border-color .25s var(--ease),box-shadow .25s var(--ease),background .25s var(--ease);
+}
+.input::placeholder{color:#7c92a3}
+.input:hover{border-color:#8fa4b3}
+.input:focus{outline:0;background:var(--white);border-color:var(--navy);box-shadow:0 0 0 4px #002c4920}
+.input.pw{padding-right:50px}
+.input[aria-invalid="true"]{border-color:#b91c1c;background:var(--white);box-shadow:0 0 0 4px #b91c1c18}
+.eye{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--ink-soft);display:grid;place-items:center;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.eye:hover{background:var(--slate);color:var(--navy)}
+.msg{display:none;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:#b91c1c}
+.msg .i{width:15px;height:15px}
+.field.bad .msg{display:flex}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chk{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;user-select:none;color:var(--navy)}
+.chk input{position:absolute;opacity:0;width:1px;height:1px}
+.box{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--slate-3);background:var(--white);display:grid;place-items:center;color:transparent;transition:background .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease)}
+.box svg{width:12px;height:12px;stroke-width:3.2}
+.chk:hover .box{border-color:var(--navy)}
+.chk input:checked+.box{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.chk input:focus-visible+.box{outline:3px solid var(--navy);outline-offset:3px}
+.link{background:none;border:0;padding:4px 0;font-weight:600;font-size:14px;color:var(--navy);cursor:pointer;border-bottom:1.5px solid transparent;transition:border-color .2s var(--ease)}
+.link:hover{border-bottom-color:var(--navy)}
+.alert{display:none;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--slate-1);border:1.5px solid var(--navy);color:var(--navy);font-size:13.5px;font-weight:500}
+.alert.show{display:flex;animation:in .28s var(--ease)}
+.alert.info{border-color:var(--slate-3)}
+.alert .i{margin-top:1px;width:18px;height:18px}
+@keyframes in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.btn{
+  position:relative;height:50px;border:0;border-radius:12px;background:linear-gradient(180deg,var(--navy-2),var(--navy));color:var(--white);font:700 15px var(--display);letter-spacing:.06em;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 10px 20px -10px #002c49cc,0 1px 0 #ffffff26 inset;
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease),filter .25s var(--ease);
+}
+.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 16px 26px -12px #002c49e6,0 1px 0 #ffffff33 inset;filter:brightness(1.1)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{cursor:progress;filter:none}
+.btn .arr{width:18px;height:18px;transition:transform .25s var(--ease)}
+.btn:hover:not(:disabled) .arr{transform:translateX(3px)}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{text-align:center;display:grid;gap:5px;color:#b8cedd;font-size:12.5px}
+.foot b{font:700 12px var(--display);letter-spacing:.18em;color:#ffffff}
+.done{display:none;text-align:center;justify-items:center;gap:14px;padding:12px 0 6px}
+.done .mark{width:56px;height:56px;border-radius:50%}
+.done h2{font:800 24px var(--display);color:var(--navy)}
+.done p{color:var(--ink-soft)}
+.card.ok form,.card.ok .head{display:none}
+.card.ok .done{display:grid}
+@media (max-width:520px){
+  .page{justify-content:flex-start;padding-block:28px}
+  .card{padding:30px 22px 26px;border-radius:20px}
+  .head h1{font-size:25px}
+  .input{height:52px;font-size:16px}
+  .btn{height:54px}
+  .eye{top:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}.btn:hover:not(:disabled){transform:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <canvas id="webCanvas" aria-hidden="true"></canvas>
+
+  <section class="card" id="card" aria-labelledby="ttl">
+    <div class="head">
+      <div class="logo" aria-label="LABORA">
+        <span class="mark"><svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></span>
+        <b>LABORA</b>
+      </div>
+      <h1 id="ttl">Welcome Back</h1>
+      <p>Sign in to access your laboratory workspace.</p>
+    </div>
+
+    <form id="f" novalidate>
+      <div class="alert" id="alert" role="alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span id="alertTxt"></span></div>
+
+      <div class="field" id="fu">
+        <label for="user">Username / Email</label>
+        <input class="input" id="user" name="username" type="text" autocomplete="username" placeholder="Enter your username or email" autocapitalize="none" spellcheck="false" aria-describedby="eu">
+        <div class="msg" id="eu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span>Enter your username or email.</span></div>
+      </div>
+
+      <div class="field" id="fp">
+        <label for="pw">Password</label>
+        <div class="ctl">
+          <input class="input pw" id="pw" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" aria-describedby="ep">
+          <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">
+            <svg class="i" id="eyeOn" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="i" id="eyeOff" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.9C3.8 8.7 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+        <div class="msg" id="ep"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span>Enter your password.</span></div>
+      </div>
+
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="rem"><span class="box"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>Remember me</label>
+        <button type="button" class="link" id="forgot">Forgot Password?</button>
+      </div>
+
+      <button class="btn" id="go" type="submit"><span id="goTxt">SIGN IN</span><svg class="i arr" id="goArr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+
+    <div class="done" id="done" role="status">
+      <span class="mark"><svg class="i" viewBox="0 0 24 24" style="width:28px;height:28px" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+      <h2>You are signed in</h2>
+      <p>Opening your workspace…</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <b>LABORA</b>
+    <span>Smart Programming Lab Record Management</span>
+  </footer>
+</main>
+
+<script src="{% static 'labs/api.js' %}"></script>
+<script>
+/* 1. Interactive particles.js Grab + Bubble Web Network Animation */
+(function(){
+  var canvas = document.getElementById('webCanvas');
+  var ctx = canvas.getContext('2d');
+  var w, h, particles = [];
+  var mouse = { x: null, y: null, grabDist: 210 };
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initParticles();
+  }
+
+  function initParticles() {
+    particles = [];
+    var count = Math.min(130, Math.max(55, Math.floor((w * h) / 9500)));
+    for (var i = 0; i < count; i++) {
+      var baseR = Math.random() * 2.2 + 1.5;
+      particles.push({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.9, vy: (Math.random() - 0.5) * 0.9,
+        baseR: baseR, r: baseR, baseAlpha: Math.random() * 0.35 + 0.5, alpha: 0.7
+      });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('mousemove', function(e) { mouse.x = e.clientX; mouse.y = e.clientY; });
+  window.addEventListener('mouseout', function() { mouse.x = null; mouse.y = null; });
+  window.addEventListener('click', function(e) {
+    for (var k = 0; k < 4; k++) {
+      var baseR = Math.random() * 2.2 + 1.5;
+      particles.push({
+        x: e.clientX + (Math.random() - 0.5) * 20, y: e.clientY + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4,
+        baseR: baseR, r: baseR, baseAlpha: 0.85, alpha: 0.85
+      });
+    }
+    if (particles.length > 165) particles.splice(0, particles.length - 165);
+  });
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < -20) p.x = w + 20; else if (p.x > w + 20) p.x = -20;
+      if (p.y < -20) p.y = h + 20; else if (p.y > h + 20) p.y = -20;
+      var targetR = p.baseR, targetAlpha = p.baseAlpha;
+      if (mouse.x !== null && mouse.y !== null) {
+        var md = Math.hypot(mouse.x - p.x, mouse.y - p.y);
+        if (md < mouse.grabDist) {
+          var ratio = 1 - (md / mouse.grabDist);
+          targetR = p.baseR + ratio * 3.2;
+          targetAlpha = Math.min(1, p.baseAlpha + ratio * 0.45);
+        }
+      }
+      p.r += (targetR - p.r) * 0.14;
+      p.alpha += (targetAlpha - p.alpha) * 0.14;
+    }
+    var linkDist = 145;
+    for (var i = 0; i < particles.length; i++) {
+      var p1 = particles[i];
+      for (var j = i + 1; j < particles.length; j++) {
+        var p2 = particles[j];
+        var dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        if (dist < linkDist) {
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = 'rgba(214, 236, 252, ' + (0.42 * (1 - dist / linkDist)) + ')';
+          ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+      if (mouse.x !== null && mouse.y !== null) {
+        var mdist = Math.hypot(mouse.x - p1.x, mouse.y - p1.y);
+        if (mdist < mouse.grabDist) {
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.85 * (1 - mdist / mouse.grabDist)) + ')';
+          ctx.lineWidth = 1.25; ctx.stroke();
+        }
+      }
+    }
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(235, 246, 255, ' + p.alpha + ')';
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  resize();
+  draw();
+})();
+
+/* 2. Backend JWT Authentication */
+(function(){
+  var $=function(s){return document.getElementById(s)};
+  if (LaboraAPI.getToken()) {
+    LaboraAPI.get('/api/auth/me/').then(function(user){
+      location.href = LaboraAPI.roleHome(user.role);
+    }).catch(function(){ LaboraAPI.clearSession(); });
+  }
+
+  var f=$('f'),user=$('user'),pw=$('pw'),alertEl=$('alert'),busy=false;
+  try{var s=localStorage.getItem('labora-remember');if(s){user.value=s;$('rem').checked=true}}catch(_){}
+
+  function showAlert(t,info){$('alertTxt').textContent=t;alertEl.className='alert show'+(info?' info':'')}
+  function clearAlert(){alertEl.className='alert'}
+  function setBad(id,inp,bad){$(id).classList.toggle('bad',bad);inp.setAttribute('aria-invalid',bad?'true':'false')}
+
+  $('eye').addEventListener('click',function(){
+    var show=pw.type==='password';pw.type=show?'text':'password';
+    this.setAttribute('aria-pressed',show);this.setAttribute('aria-label',show?'Hide password':'Show password');
+    $('eyeOn').hidden=show;$('eyeOff').hidden=!show;pw.focus();
+  });
+  user.addEventListener('input',function(){if(user.value.trim())setBad('fu',user,false);clearAlert()});
+  pw.addEventListener('input',function(){if(pw.value)setBad('fp',pw,false);clearAlert()});
+  $('forgot').addEventListener('click',function(){showAlert('Ask your lab administrator to reset your password.',true)});
+
+  function loading(on){
+    busy=on;var b=$('go');b.disabled=on;
+    $('goTxt').textContent=on?'SIGNING IN':'SIGN IN';
+    $('goArr').style.display=on?'none':'';
+    var sp=b.querySelector('.spin');
+    if(on&&!sp){sp=document.createElement('span');sp.className='spin';b.insertBefore(sp,b.firstChild)}
+    if(!on&&sp)sp.remove();
+  }
+
+  f.addEventListener('submit',function(e){
+    e.preventDefault();if(busy)return;clearAlert();
+    var u=user.value.trim(),p=pw.value,bad=false;
+    setBad('fu',user,!u);setBad('fp',pw,!p);
+    if(!u){user.focus();bad=true}else if(!p){pw.focus();bad=true}
+    if(bad)return;
+    loading(true);
+    LaboraAPI.request('/api/auth/login/', {
+      method: 'POST',
+      skipAuth: true,
+      body: { username: u, password: p }
+    }).then(function(res){
+      var rem = $('rem').checked;
+      try{if(rem)localStorage.setItem('labora-remember',u);else localStorage.removeItem('labora-remember')}catch(_){}
+      LaboraAPI.setSession(res, rem);
+      $('card').classList.add('ok');
+      setTimeout(function(){ location.href = LaboraAPI.roleHome(res.user.role); }, 350);
+    }).catch(function(err){
+      loading(false);
+      setBad('fp', pw, true);
+      $('ep').querySelector('span').textContent='Check your credentials and try again.';
+      showAlert(err.message || 'Invalid username or password.');
+      pw.select();
+    });
+  });
+})();
+</script>
+</body>
+</html>

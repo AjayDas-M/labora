@@ -1,18 +1,38 @@
 from django.contrib import admin
 
-from .models import ActivityEvent, CodeVersion, Execution, Practical, QuestionSection, SectionQuestion, Submission
+from .models import (
+    ActivityEvent,
+    Classroom,
+    CodeVersion,
+    Execution,
+    Practical,
+    PracticalTestCase,
+    QuestionSection,
+    SectionQuestion,
+    Submission,
+)
+
+
+@admin.register(Classroom)
+class ClassroomAdmin(admin.ModelAdmin):
+    list_display = ("course_code", "name", "subject_name", "programme_code", "batch", "join_code", "created_by")
+    filter_horizontal = ("teachers", "students")
+    search_fields = ("name", "course_code", "subject_name", "join_code")
 
 
 @admin.register(Practical)
 class PracticalAdmin(admin.ModelAdmin):
-    list_display = ("subject", "experiment_no", "title", "language", "restricted", "require_secure_browser", "is_published")
-    list_filter = ("subject", "language")
+    list_display = ("title", "classroom", "subject", "experiment_no", "language", "restricted", "is_published")
+    list_filter = ("language", "is_published")
+
+
+admin.site.register(PracticalTestCase)
 
 
 @admin.register(Submission)
 class SubmissionAdmin(admin.ModelAdmin):
-    list_display = ("practical", "student", "status", "submitted_at", "approved_at")
-    list_filter = ("status", "practical__subject")
+    list_display = ("practical", "student", "status", "marks_awarded", "submitted_at", "approved_at")
+    list_filter = ("status",)
 
 
 admin.site.register(CodeVersion)

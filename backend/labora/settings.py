@@ -154,9 +154,11 @@ JUDGE0_URL = env("JUDGE0_URL", "http://localhost:2358")
 JUDGE0_API_KEY = env("JUDGE0_API_KEY", "")          # X-Auth-Token for self-hosted, or RapidAPI key
 JUDGE0_RAPIDAPI_HOST = env("JUDGE0_RAPIDAPI_HOST", "")  # e.g. judge0-ce.p.rapidapi.com
 JUDGE0_LANGUAGE_IDS = {
-    "c": int(env("JUDGE0_LANG_C", "50")),          # C (GCC 9.2.0)
-    "java": int(env("JUDGE0_LANG_JAVA", "62")),    # Java (OpenJDK 13.0.1)
+    "c": int(env("JUDGE0_LANG_C", "50")),            # C (GCC 9.2.0)
+    "cpp": int(env("JUDGE0_LANG_CPP", "54")),        # C++ (GCC 9.2.0)
+    "java": int(env("JUDGE0_LANG_JAVA", "62")),      # Java (OpenJDK 13.0.1)
     "python": int(env("JUDGE0_LANG_PYTHON", "71")),  # Python (3.8.1)
+    "javascript": int(env("JUDGE0_LANG_JS", "63")),  # JavaScript (Node.js 12.14.0)
 }
 EXECUTION_TIMEOUT_SECONDS = float(env("EXECUTION_TIMEOUT_SECONDS", "5"))
 

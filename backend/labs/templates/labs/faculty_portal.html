@@ -1,0 +1,895 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LABORA Faculty</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@600;700;800&display=swap">
+<style>
+:root{
+  --navy:#002c49; --navy-2:#0a3d5f; --navy-3:#154d73; --navy-deep:#001f34;
+  --slate:#D6DEE4; --slate-1:#e8edf1; --slate-2:#f3f6f8; --slate-3:#b9c6cf;
+  --ink-soft:#4a6479; --white:#fff; --ok:#1f6b4a; --ok-bg:#e3f1ea; --bad:#9b2c2c; --bad-bg:#f6e4e4;
+  --display:'Manrope','Segoe UI',system-ui,sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.4,0,.2,1); color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--slate-2);color:var(--navy);font:400 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+svg{display:block}
+[hidden]{display:none!important}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+#root{display:flow-root}
+#root:has(>.bar)::before{content:"";position:fixed;top:0;left:0;right:0;height:10px;background:var(--slate-2);z-index:19;pointer-events:none}
+.bar{border-radius:999px;position:sticky;top:10px;width:calc(100% - 24px);max-width:1120px;margin:10px auto 0;z-index:20;background:var(--white);border:1px solid var(--slate-3);box-shadow:0 12px 28px -12px #002c4999,0 3px 8px -4px #002c4966}
+.bar .in{display:flex;align-items:center;gap:20px;min-height:66px;padding:8px 14px 8px 18px}
+.logo{display:block;flex:none;line-height:0;border-radius:50%}
+.logo img{display:block;width:50px;height:auto}
+.nav{display:flex;gap:6px;margin-left:6px}
+.nav a{display:inline-flex;align-items:center;height:42px;padding:0 20px;border-radius:999px;font:600 15px var(--display);color:var(--navy);transition:background .25s var(--ease)}
+.nav a:hover:not([aria-current]){background:var(--slate-2)}
+.nav a[aria-current="page"]{background:var(--slate);font-weight:700}
+.sp{flex:1}
+.me{display:flex;align-items:center;gap:10px;text-align:right}
+.me b{display:block;font:700 13.5px/1.25 var(--display)}
+.me small{display:block;font-size:12px;color:var(--ink-soft)}
+.av{width:38px;height:38px;border-radius:50%;background:var(--slate);color:var(--navy);display:grid;place-items:center;font:800 13px var(--display);flex:none;border:1.5px solid var(--slate-3)}
+.so{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;border:1.5px solid var(--slate-3);background:var(--white);font-weight:600;font-size:13.5px;transition:all .25s var(--ease)}
+.so:hover{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.canvas{position:relative;overflow:hidden;min-height:calc(100vh - 79px);background:linear-gradient(180deg,var(--slate-2),var(--slate-1) 55%,var(--slate))}
+.canvas::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#002c490a 1px,transparent 1px),linear-gradient(90deg,#002c490a 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 0,#000 10%,transparent 72%);pointer-events:none}
+.page{position:relative;padding-block:44px 72px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 24px;margin-bottom:30px}
+h1.t{font:800 clamp(26px,3.4vw,36px)/1.08 var(--display);letter-spacing:-.025em}
+.sub{margin-top:6px;color:var(--ink-soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;border:1.5px solid var(--navy);background:var(--navy);color:var(--white);font:700 14.5px var(--display);transition:all .25s var(--ease)}
+.btn:hover:not(:disabled){background:var(--navy-2);transform:translateY(-1px);box-shadow:0 10px 18px -12px #002c49}
+.btn.alt{background:var(--white);color:var(--navy);border-color:var(--slate-3)}
+.btn.alt:hover:not(:disabled){background:var(--slate-1);border-color:var(--navy)}
+.btn.sm{height:36px;padding:0 14px;font-size:13.5px;border-radius:8px}
+.btn.ok{background:var(--ok);border-color:var(--ok)}
+.btn.no{background:var(--white);color:var(--bad);border-color:#d9b3b3}
+.btn.no:hover:not(:disabled){background:var(--bad-bg);border-color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.danger{background:var(--bad);border-color:var(--bad)}.btn.danger:hover:not(:disabled){background:#7d2222}
+.btn svg{flex:none}
+.sechead{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.sechead h2{font:800 17px var(--display);white-space:nowrap}
+.sechead .ln{flex:1;height:1px;background:var(--slate-3)}
+.sechead .cnt{font:600 13px var(--body);color:var(--ink-soft);white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.rc{position:relative;display:flex;flex-direction:column;min-height:236px;padding:24px;border-radius:20px;color:var(--white);overflow:hidden;isolation:isolate;background:linear-gradient(160deg,var(--navy-2),var(--navy) 55%,var(--navy-deep));border:1.5px solid var(--navy);box-shadow:0 18px 30px -20px #002c49;transition:transform .3s var(--ease),box-shadow .3s var(--ease);text-align:left;width:100%;cursor:pointer}
+.rc::after{content:"";position:absolute;z-index:-1;right:-60px;top:-60px;width:190px;height:190px;border-radius:50%;border:1px solid #ffffff1f;box-shadow:0 0 0 40px #ffffff08}
+@media (hover:hover){.rc:hover{transform:translateY(-6px);box-shadow:0 28px 38px -22px #002c49}}
+.code{display:inline-block;align-self:flex-start;padding:4px 12px;border-radius:99px;background:var(--slate);color:var(--navy);font:700 12.5px var(--mono)}
+.rc h3{font:800 22px/1.2 var(--display);margin-top:18px;letter-spacing:-.015em;text-wrap:balance}
+.rc .subj{margin-top:4px;color:#d6dee4;font-size:14px}
+.rc .meta{margin-top:auto;padding-top:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#d6dee4}
+.rc .meta b{font:700 13px var(--mono);letter-spacing:.08em;color:var(--white);background:#ffffff1a;border:1px solid #ffffff30;padding:3px 9px;border-radius:7px}
+.rc .open{margin-top:14px;display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 8px 0 16px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff30;font:700 14px var(--display);width:100%;color:#fff}
+.rc .open i{width:34px;height:34px;border-radius:8px;background:var(--slate);color:var(--navy);display:grid;place-items:center}
+.empty{background:var(--white);border:1.5px dashed var(--slate-3);border-radius:20px;padding:54px 24px;text-align:center}
+.empty .ic{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:var(--slate);display:grid;place-items:center}
+.empty h3{font:800 19px var(--display)}
+.empty p{color:var(--ink-soft);margin:6px auto 20px;max-width:44ch}
+.crumb{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink-soft);margin-bottom:14px}
+.crumb a{font-weight:600;color:var(--navy)}.crumb a:hover{text-decoration:underline}
+.rhead{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--slate-3);margin-bottom:24px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 18px;font:600 14.5px var(--display);color:var(--ink-soft);border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:800}
+.tabs button:hover{color:var(--navy)}
+.panel{background:var(--white);border:1.5px solid var(--slate-3);border-radius:16px;box-shadow:0 10px 24px -18px #002c4999;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid var(--slate);flex-wrap:wrap}
+.ph h3{font:800 16px var(--display)}
+.row{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--slate-1)}
+.row:last-child{border-bottom:0}
+.row .g{flex:1;min-width:0}
+.row b{display:block;font:700 14.5px var(--display);overflow-wrap:anywhere}
+.row small{display:block;color:var(--ink-soft);font-size:12.5px;overflow-wrap:anywhere}
+.none{padding:34px 22px;text-align:center;color:var(--ink-soft)}
+.st{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:99px;font:700 12px var(--display)}
+.st.p{background:var(--slate);color:var(--navy)}.st.a{background:var(--ok-bg);color:var(--ok)}.st.r{background:var(--bad-bg);color:var(--bad)}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.dl div{padding:16px 22px;border-top:1px solid var(--slate-1)}
+.dl dt{font:600 11.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.dl dd{margin:2px 0 0;font:700 15px var(--display)}
+pre.src{margin:0;padding:14px 22px;background:var(--navy-deep);color:#e8edf1;font:13px/1.6 var(--mono);overflow-x:auto}
+.sub-wrap{border-bottom:1px solid var(--slate-1)}.sub-wrap:last-child{border-bottom:0}
+.sub-wrap .row{border-bottom:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--slate);align-items:center}
+.filters select.inp{width:auto;min-width:190px;height:40px;font:600 14px var(--display)}
+.ov{position:fixed;inset:0;z-index:50;background:#001f3499;display:grid;place-items:center;padding:20px;animation:fade .2s var(--ease)}
+.dlg{width:100%;max-width:560px;max-height:calc(100vh - 40px);overflow-x:hidden;overflow-y:auto;background:var(--white);border-radius:20px;box-shadow:0 30px 60px -20px #001f34;padding:26px}
+.dlg.wide{max-width:780px}
+@keyframes fade{from{opacity:0}}
+.dlg h2{font:800 21px var(--display)}
+.dlg .lead{color:var(--ink-soft);margin:4px 0 20px;font-size:14px}
+.f{margin-bottom:16px}
+.f label{display:block;font:700 13px var(--display);margin-bottom:6px}
+.f label em{color:var(--bad);font-style:normal}
+.inp{width:100%;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--slate-3);background:var(--white);transition:border-color .2s}
+.inp:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px #002c4920}
+.f.bad .inp{border-color:var(--bad)}
+.f .msg{display:none;margin-top:5px;font-size:12.5px;color:var(--bad)}
+.f.bad .msg{display:block}
+.f .hint{margin-top:5px;font-size:12.5px;color:var(--ink-soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.foot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px}
+.wf{border-top:1px solid var(--slate);padding-top:16px;margin-top:18px}
+.banner{padding:10px 14px;border-radius:10px;font-size:13.5px;margin-bottom:16px;background:var(--bad-bg);color:var(--bad);display:none}
+.banner.on{display:block}
+.banner.okb{background:var(--ok-bg);color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--navy);color:var(--white);padding:12px 20px;border-radius:12px;font:600 14px var(--display);box-shadow:0 18px 30px -14px #001f34;max-width:calc(100% - 32px)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--slate-1);margin-bottom:18px}
+.seg button{flex:1;border:0;background:none;height:38px;border-radius:9px;font:700 13.5px var(--display);color:var(--ink-soft)}
+.seg button[aria-selected="true"]{background:var(--white);color:var(--navy);box-shadow:0 2px 6px -2px #002c4955}
+textarea.inp{height:auto}.inp.ta{padding:12px 14px;min-height:84px;resize:vertical;line-height:1.5}.mono{font-family:var(--mono);font-size:13px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stp{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.stp li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font:600 11px/1.25 var(--body);color:var(--ink-soft)}
+.stp i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--display);font-style:normal;background:var(--slate-1);border:1.5px solid var(--slate-3);color:var(--ink-soft)}
+.stp .done i{background:var(--slate);color:var(--navy)}.stp .cur i{background:var(--navy);border-color:var(--navy);color:var(--white)}.stp .cur{color:var(--navy);font-weight:700}
+.xbox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 18px;border:1.5px solid var(--slate-3);border-radius:14px;margin-bottom:14px}
+.xbox.col{flex-direction:column;align-items:stretch}
+.drop{display:flex;align-items:center;gap:14px;padding:22px;border:2px dashed var(--slate-3);border-radius:12px;background:var(--slate-2);cursor:pointer;transition:all .2s var(--ease)}
+.drop:hover,.drop.over{border-color:var(--navy);background:var(--slate-1)}
+.drop .ic{width:44px;height:44px;border-radius:50%;background:var(--slate);display:grid;place-items:center;flex:none}
+.xsum{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.verr{background:var(--bad-bg);color:var(--bad);border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:13.5px;max-height:150px;overflow:auto}.verr ul{margin:6px 0 0;padding-left:18px}
+.tw{overflow:auto;max-height:280px;border:1.5px solid var(--slate-3);border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:680px}.tbl .st{white-space:nowrap}.tbl th{position:sticky;top:0;background:var(--slate-1);text-align:left;padding:8px 10px;font:700 12px var(--display)}
+.tbl td{padding:8px 10px;border-top:1px solid var(--slate-1);overflow-wrap:break-word}.tbl tr.bad td{background:#fbf1f1}
+.note{background:var(--slate-2);border:1.5px solid var(--slate-3);border-radius:12px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+.bp{padding:24px}
+.sh{font:800 15px var(--display);margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--slate)}
+.ro{height:44px;display:flex;align-items:center;padding:0 14px;border-radius:10px;background:var(--slate-1);border:1.5px solid var(--slate-3);font-weight:600}
+.tb{display:flex;gap:6px;margin-bottom:6px}.tb button{height:28px;padding:0 10px;border-radius:7px;border:1.5px solid var(--slate-3);background:var(--white);font:600 12px var(--display)}.tb button:hover{background:var(--slate)}
+.tc{border:1.5px solid var(--slate-3);border-radius:14px;padding:14px 16px 2px;margin-bottom:12px;background:var(--slate-2)}
+.tch{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}.tch b{font:800 14px var(--display);margin-right:auto}
+.chk2{display:inline-flex;align-items:center;gap:8px;font:600 13.5px var(--display)}.chk2 input{width:17px;height:17px;accent-color:var(--navy)}
+.reqs{display:flex;flex-wrap:wrap;gap:12px 22px}
+.cr{display:grid;grid-template-columns:1fr 110px auto;gap:10px;margin-bottom:10px}
+.info{border:1px solid var(--slate-1);border-radius:12px;overflow:hidden;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}.info div{border-top:0;padding:12px 16px}
+.bact{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px;padding:12px 16px;background:var(--white);border:1.5px solid var(--slate-3);border-radius:14px;box-shadow:0 14px 28px -14px #002c49aa}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.pv h4{font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--navy-3);margin:18px 0 6px}
+.pvh h3{font:800 21px/1.25 var(--display);margin:10px 0 8px}.pvh .tag{display:flex;gap:8px;flex-wrap:wrap}
+.pv p{margin:0 0 8px}.pv ul{margin:0 0 8px;padding-left:20px}.pv code{font-family:var(--mono);background:var(--slate-1);padding:1px 6px;border-radius:5px;font-size:.92em}
+.pv small{color:var(--ink-soft);font-weight:600}.pv pre.src{border-radius:10px;padding:10px 14px;margin:4px 0 10px;min-height:42px}
+.qchip{align-self:center;background:var(--slate-1);flex:none}
+.wz{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wz li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--slate-3);background:var(--white);font:700 13px/1.25 var(--display);color:var(--ink-soft)}
+.wz i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--display);font-style:normal;background:var(--slate-1);border:1.5px solid var(--slate-3)}
+.wz .cur{border-color:var(--navy);background:var(--slate-2);color:var(--navy)}.wz .cur i{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.wz .done i{background:var(--slate);color:var(--navy)}
+.kebab{position:absolute;top:14px;right:14px;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff30;background:#ffffff14;color:#fff;display:grid;place-items:center;transition:background .2s var(--ease)}
+.kebab:hover,.kebab[aria-expanded="true"]{background:#ffffff33}
+.kmenu{position:fixed;z-index:70;min-width:210px;padding:6px;background:var(--white);border:1.5px solid var(--slate-3);border-radius:14px;box-shadow:0 24px 40px -18px #001f34}
+.kmenu button{display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 12px;border:0;background:none;border-radius:9px;font:600 14px var(--display);color:var(--navy);text-align:left}
+.kmenu button:hover{background:var(--slate-1)}.kmenu .dg{color:var(--bad)}.kmenu .dg:hover{background:var(--bad-bg)}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.sumc{display:flex;align-items:center;gap:16px;padding:18px 22px;background:linear-gradient(135deg,#002C49 0%,#002C49 55%,#0F4A73 100%);border:1.5px solid #002C49;border-radius:16px;box-shadow:0 12px 24px -14px rgba(0,44,73,.6)}
+.sumc .sic{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(214,222,228,.35);color:#fff;display:grid;place-items:center;flex:none}.sumc .sic svg{stroke:#fff}
+.sumc small{display:block;font:600 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#D6DEE4}
+.sumc b{display:block;font:800 34px/1.1 var(--display);letter-spacing:-.02em;color:#fff}
+.batchlbl{margin-top:6px;font:500 14px var(--body);color:var(--ink-soft)}
+.accs{display:grid;gap:14px}
+.acc{background:#fff;border:1.5px solid var(--slate-3);border-radius:16px;box-shadow:0 10px 24px -18px #002c4999;overflow:hidden}
+.acc.open{border-color:var(--navy);box-shadow:0 14px 28px -16px #002c49aa}
+.acc-h{margin:0;font:inherit}
+.acc-h button{width:100%;display:flex;align-items:center;gap:14px;padding:16px 20px;border:0;background:#fff;color:var(--navy);font:800 16px var(--display);text-align:left;min-height:64px}
+.acc-h button:hover{background:#EEF3F7}
+.acc.open .acc-h button{background:var(--navy);color:#fff}
+.acc-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--slate);color:var(--navy);font:800 13px var(--display)}
+.acc.open .acc-n{background:#fff;color:var(--navy)}
+.acc-t{flex:1;min-width:0}.acc-t small{display:block;font:500 12.5px var(--body);opacity:.78;margin-top:2px}
+.acc-c{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;transition:transform .3s ease}
+.acc-c svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.acc.open .acc-c{transform:rotate(180deg)}
+.acc.err .acc-h button{box-shadow:inset 5px 0 0 var(--bad)}.acc.err .acc-n{background:var(--bad);color:#fff}
+.acc-b{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s ease,visibility 0s linear .3s}
+.acc.open .acc-b{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .3s ease,visibility 0s}
+.acc-i{overflow:hidden;min-height:0}
+.astats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;padding:16px 0 8px}
+.ast{border:1.5px solid var(--slate-3);border-radius:12px;padding:12px 14px;background:#fff}.ast b{display:block;font:800 24px/1.1 var(--display);color:var(--navy)}.ast small{font:600 12px var(--body);color:var(--ink-soft)}
+.note2{padding:12px 16px;font:500 13px/1.5 var(--body);color:var(--ink-soft);background:var(--slate-1);border-radius:8px;margin-top:12px}
+.ev{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--slate-1);align-items:flex-start}.ev time{flex:none;width:120px;font:600 12.5px var(--mono);color:var(--ink-soft)}.ev .g{flex:1;min-width:0}.ev small{display:block;color:var(--ink-soft);font:500 12.5px var(--body)}
+.ob{display:inline-block;padding:2px 9px;border-radius:99px;font:700 11.5px var(--display);white-space:nowrap}.ob.b{background:var(--bad-bg);color:var(--bad)}.ob.p{background:var(--slate);color:var(--navy)}.ob.o{background:var(--slate-1);color:var(--ink-soft)}
+.actline{padding:10px 22px;background:var(--slate-1);font:500 13px var(--body);color:var(--navy);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tlh{font:800 13px var(--display);color:var(--navy);padding:14px 0 4px}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .bar{border-radius:28px}.bar .in{flex-wrap:wrap;gap:6px 10px;min-height:0;padding:8px 12px}.logo img{width:42px}
+  .nav{order:3;width:100%;margin:0;padding-top:6px;border-top:1px solid var(--slate)}.nav a{flex:1;justify-content:center}
+  .so span,.me div{display:none}.so{width:40px;padding:0;justify-content:center}
+  .info{grid-template-columns:1fr 1fr}.three{grid-template-columns:1fr}.stp span{display:none}
+}
+@media (max-width:620px){.cards{grid-template-columns:1fr}.two,.dl{grid-template-columns:1fr}.acts .btn{flex:1;padding:0 12px}.row{flex-wrap:wrap}.sum{grid-template-columns:1fr 1fr;gap:10px}.sumc .sic{display:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="layer"></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script src="{% static 'labs/api.js' %}"></script>
+<script>
+(function(){
+  var LOGO = "{% static 'labs/logo.png' %}";
+  var esc = LaboraAPI.esc, ini = LaboraAPI.initials;
+  function $(s, r){ return (r || document).querySelector(s); }
+  function toast(m){ var t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true},2800); }
+
+  var DB = {
+    me: null,
+    depts: [],
+    rooms: [],
+    practicals: [],
+    roomStudents: {},
+    roomSubs: {},
+    availStudents: {}
+  };
+
+  var TAB = 'students', FILT = 'all', OPEN = {}, MENU = null;
+  var BLD = null, BKEY = null, BTAB = 'basic';
+  var LANGS = ['Python', 'Java', 'C', 'C++', 'JavaScript'];
+  var REQS = [['aim','Aim'],['algorithm','Algorithm'],['code','Source code'],['output','Output'],['result','Result']];
+
+  var ICO = {
+    dots:'<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>',
+    edit:'<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+    trash:'<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    clock:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    plus:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    user:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    arr:'<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    out:'<svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+    dl:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>',
+    up:'<svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 21h14"/></svg>',
+    copy:'<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    doc:'<svg class="i" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12h5M9.5 15h5"/></svg>',
+    room:'<svg class="i" style="width:26px;height:26px" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.5"/></svg>'
+  };
+
+  function roomOf(id){ return DB.rooms.filter(function(r){ return String(r.id)===String(id); })[0]; }
+  function opt(v, l, sel){ return '<option value="'+esc(v)+'"'+(sel?' selected':'')+'>'+esc(l)+'</option>'; }
+  function inp(id, label, type, ph, req, val, hint){
+    return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(req?' <em aria-hidden="true">*</em>':'')+'</label><input class="inp" id="'+id+'" type="'+type+'" placeholder="'+esc(ph||'')+'" value="'+esc(val==null?'':val)+'" autocomplete="off">'+(hint?'<div class="hint">'+hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>';
+  }
+  function sel(id, label, opts, req, hint){
+    return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(req?' <em aria-hidden="true">*</em>':'')+'</label><select class="inp" id="'+id+'">'+opts+'</select>'+(hint?'<div class="hint">'+hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>';
+  }
+  function bad(id, msg){ var f=$('#f-'+id); if(f){ f.classList.add('bad'); $('#m-'+id).textContent=msg; } return false; }
+  function clr(){ document.querySelectorAll('.f.bad').forEach(function(f){f.classList.remove('bad');}); var b=$('.banner'); if(b) b.classList.remove('on'); }
+  function modal(html, cls){
+    $('#layer').innerHTML = '<div class="ov" id="ov"><div class="dlg'+(cls?' '+cls:'')+'" role="dialog" aria-modal="true" aria-labelledby="dt">'+html+'</div></div>';
+    $('#ov').addEventListener('mousedown', function(e){ if(e.target.id==='ov') closeM(); });
+  }
+  function closeM(){ $('#layer').innerHTML=''; }
+
+  function loadCore(){
+    return Promise.all([
+      LaboraAPI.get('/api/departments/'),
+      LaboraAPI.get('/api/classrooms/'),
+      LaboraAPI.get('/api/practicals/')
+    ]).then(function(res){
+      DB.depts = res[0] || [];
+      DB.rooms = res[1] || [];
+      DB.practicals = res[2] || [];
+      render();
+    });
+  }
+  function loadRoomDetails(rid){
+    return Promise.all([
+      LaboraAPI.get('/api/classrooms/'+rid+'/students/'),
+      LaboraAPI.get('/api/classrooms/'+rid+'/submissions/'),
+      LaboraAPI.get('/api/classrooms/'+rid+'/available-students/')
+    ]).then(function(res){
+      DB.roomStudents[rid] = res[0] || [];
+      DB.roomSubs[rid] = res[1] || [];
+      DB.availStudents[rid] = res[2] || [];
+      rerenderKeep();
+    });
+  }
+
+  function shell(inner){
+    var nm = DB.me ? DB.me.full_name : 'Faculty';
+    var rl = DB.me ? (DB.me.designation || DB.me.role_label || 'Faculty') : 'Faculty';
+    return '<header class="bar"><div class="in"><a class="logo" href="#rooms" aria-label="LABORA home"><img src="'+LOGO+'" alt="LABORA"></a>'+
+      '<nav class="nav" aria-label="Teacher navigation"><a href="#rooms" aria-current="page">My Classrooms</a></nav><span class="sp"></span>'+
+      '<div class="me"><div><b>'+esc(nm)+'</b><small>'+esc(rl)+'</small></div><span class="av" aria-hidden="true">'+ini(nm)+'</span></div>'+
+      '<button class="so" id="so" aria-label="Sign out">'+ICO.out+'<span>Sign Out</span></button></div></header>'+
+      '<main class="canvas"><div class="wrap page">'+inner+'</div></main>';
+  }
+
+  function vRooms(){
+    var n = DB.rooms.length;
+    var cards = n ? '<section class="cards" aria-label="Your rooms">'+DB.rooms.map(function(r){
+      var c = r.student_count || 0;
+      return '<article class="rc" data-open="'+r.id+'"><button type="button" class="kebab" data-k="'+r.id+'" aria-haspopup="menu" aria-expanded="false" aria-label="Classroom options">'+ICO.dots+'</button>'+
+        '<span class="code">'+esc(r.course_code)+'</span><h3>'+esc(r.name)+'</h3><span class="subj">'+esc(r.subject_name)+'</span>'+
+        '<span class="meta"><span>'+c+' student'+(c===1?'':'s')+(r.pending_count?' · '+r.pending_count+' pending':'')+'</span><b title="Room code">'+esc(r.join_code)+'</b></span>'+
+        '<button type="button" class="open" data-open="'+r.id+'">Open room<i>'+ICO.arr+'</i></button></article>';
+    }).join('')+'</section>' : '<div class="empty"><div class="ic">'+ICO.room+'</div><h3>No classrooms yet</h3><p>Set up your first classroom to start adding students and practicals.</p><button class="btn" data-act="setup">'+ICO.plus+'Set Up Classroom</button></div>';
+
+    return '<div class="top"><div><h1 class="t">My Classrooms</h1><p class="sub">Create classrooms, add students, and manage practicals in one place.</p></div>'+
+      '<div class="acts"><button class="btn alt" data-act="templates">'+ICO.doc+'Record Templates</button><button class="btn" data-act="setup">'+ICO.plus+'Set Up Classroom</button><button class="btn alt" data-act="prac">'+ICO.plus+'Create Practical</button></div></div>'+
+      '<div class="sechead"><h2>Your rooms</h2><span class="ln"></span><span class="cnt">'+n+' room'+(n===1?'':'s')+'</span></div>'+cards;
+  }
+
+  function vRoom(id){
+    var r = roomOf(id);
+    if(!r) return '<div class="empty"><h3>Classroom not found</h3><p>It may have been removed.</p><a class="btn" href="#rooms">Back to My Classrooms</a></div>';
+    if(!DB.roomStudents[id] || !DB.roomSubs[id]) loadRoomDetails(id);
+    var sts = DB.roomStudents[id] || [];
+    var subs = DB.roomSubs[id] || [];
+    var pend = subs.filter(function(s){ return s.status==='submitted'; }).length;
+    var T = [['students','Students'],['practicals','Practicals'],['subs','Submissions'+(pend?' ('+pend+')':'')]];
+    if(TAB!=='students' && TAB!=='practicals' && TAB!=='subs') TAB='students';
+    return '<nav class="crumb" aria-label="Breadcrumb"><a href="#rooms">My Classrooms</a><span aria-hidden="true">/</span><span>'+esc(r.name)+'</span></nav>'+
+      '<div class="rhead"><div><h1 class="t">'+esc(r.course_code)+' – '+esc(r.subject_name)+'</h1><p class="batchlbl">'+esc(r.programme_code)+(r.batch?' · '+esc(r.batch):'')+' · Join code: <b>'+esc(r.join_code)+'</b></p></div>'+
+      '<div class="acts"><button class="btn alt" data-copy="'+esc(r.join_code)+'">'+ICO.copy+'Copy code</button><button class="btn" data-act="setup" data-room="'+id+'">'+ICO.user+'Add students</button></div></div>'+
+      '<div class="sum"><div class="sumc"><span class="sic">'+ICO.user+'</span><div><small>Total Students</small><b>'+sts.length+'</b></div></div><div class="sumc"><span class="sic">'+ICO.clock+'</span><div><small>Pending Approval</small><b>'+pend+'</b></div></div></div>'+
+      '<div class="tabs" role="tablist">'+T.map(function(t){ return '<button role="tab" data-tab="'+t[0]+'" aria-selected="'+(TAB===t[0])+'">'+t[1]+'</button>'; }).join('')+'</div>'+tabBody(r, sts, subs);
+  }
+
+  function tabBody(r, st, allSubs){
+    var id = r.id;
+    if(TAB === 'students'){
+      return '<div class="panel"><div class="ph"><h3>Students in this room</h3><span class="sub" style="margin:0">'+st.length+' enrolled</span></div>'+
+        (st.length ? st.map(function(s){
+          return '<div class="row"><span class="av" aria-hidden="true">'+ini(s.full_name)+'</span><div class="g"><b>'+esc(s.full_name)+'</b><small>'+esc(s.roll_no)+(s.email?' · '+esc(s.email):'')+'</small></div><button class="btn alt sm" data-remove="'+s.id+'">Remove</button></div>';
+        }).join('') : '<div class="none">No students yet. Use Add students to enroll existing students or import from Excel.</div>')+'</div>';
+    }
+    if(TAB === 'practicals'){
+      var ps = DB.practicals.filter(function(p){ return String(p.classroom)===String(id); }).sort(function(a,b){ return a.experiment_no - b.experiment_no; });
+      var pub = ps.filter(function(p){ return p.is_published; }).length;
+      return '<div class="panel"><div class="ph"><h3>Practicals</h3><div class="acts" style="align-items:center"><span class="sub" style="margin:0">'+pub+' published · '+(ps.length-pub)+' draft'+(ps.length-pub===1?'':'s')+'</span><button class="btn sm" data-newp="'+id+'">'+ICO.plus+'Create Practical</button></div></div>'+
+        (ps.length ? ps.map(function(p){
+          var tc = (p.test_cases||[]).length;
+          return '<div class="row"><span class="code qchip">Exp '+p.experiment_no+'</span><div class="g"><b>'+esc(p.title||'Untitled practical')+'</b><small>'+esc(p.language_label||p.language)+' · '+tc+' test case'+(tc===1?'':'s')+(p.max_marks?' · '+p.max_marks+' marks':'')+'</small></div>'+
+            '<span class="st '+(p.is_published?'a':'p')+'">'+(p.is_published?'Published':'Draft')+'</span>'+
+            '<button class="btn alt sm" data-viewp="'+p.id+'">View</button><button class="btn alt sm" data-editp="'+p.id+'">Edit</button><button class="btn no sm" data-delp="'+p.id+'">Delete</button></div>';
+        }).join('') : '<div class="none">No practicals yet. Use Create Practical to add the first one.</div>')+'</div>';
+    }
+    var list = allSubs.filter(function(s){
+      if(FILT==='all') return true;
+      if(FILT==='pending') return s.status==='submitted';
+      if(FILT==='rejected') return s.status==='correction';
+      return s.status===FILT;
+    });
+    var F = [['all','All Status'],['pending','Pending Review'],['approved','Approved'],['rejected','Changes Requested'],['in_progress','In Progress']];
+    return '<div class="panel"><div class="filters"><label class="vh" for="sfilter">Filter submissions</label><select class="inp" id="sfilter">'+F.map(function(f){return '<option value="'+f[0]+'"'+(FILT===f[0]?' selected':'')+'>'+f[1]+'</option>';}).join('')+'</select><span class="sub" style="margin:0 0 0 auto">Showing '+list.length+' of '+allSubs.length+'</span></div>'+
+      (list.length ? list.map(function(s){
+        var lab = {submitted:'Pending Review', approved:'Approved', correction:'Changes Requested', in_progress:'In Progress'}[s.status] || s.status;
+        var cl = {submitted:'p', approved:'a', correction:'r', in_progress:'p'}[s.status] || 'p';
+        var tpass = (s.test_results||[]).filter(function(x){return x.passed;}).length;
+        var ttot = (s.test_results||[]).length;
+        return '<div class="sub-wrap"><div class="row"><span class="av" aria-hidden="true">'+ini(s.student_name)+'</span><div class="g"><b>'+esc(s.student_name)+' <small style="display:inline">('+esc(s.roll_no||'')+')</small></b><small>'+esc(s.practical_title)+(ttot?' · '+tpass+'/'+ttot+' tests passed':'')+(s.marks_awarded!=null?' · '+s.marks_awarded+' marks':'')+'</small></div>'+
+          '<span class="st '+cl+'">'+lab+'</span>'+
+          '<button class="btn alt sm" data-view="'+s.id+'">'+(OPEN[s.id]?'Hide code':'View code')+'</button>'+
+          '<button class="btn alt sm" data-actv="'+s.id+'">Activity'+(s.event_count?' ('+s.event_count+')':'')+'</button>'+
+          (s.status==='submitted' || s.status==='correction' ? '<button class="btn ok sm" data-review="approve" data-sid="'+s.id+'">Approve</button>' : '')+
+          (s.status==='submitted' || s.status==='approved' ? '<button class="btn no sm" data-review="correction" data-sid="'+s.id+'">Request Changes</button>' : '')+
+          '</div>'+
+          (OPEN[s.id] ? '<div class="actline">'+(s.teacher_note?'<span><b>Feedback:</b> '+esc(s.teacher_note)+'</span>':'<span><b>Recorded events:</b> '+s.event_count+'</span>')+'</div><pre class="src">'+esc(s.code||'')+'</pre>' : '')+'</div>';
+      }).join('') : '<div class="none">No submissions matching filter.</div>')+'</div>';
+  }
+
+  /* ---- Submission Review Modal ---- */
+  function reviewModal(sid, mode){
+    var isApp = mode === 'approve';
+    modal('<h2 id="dt">'+(isApp?'Approve Submission':'Request Changes')+'</h2>'+
+      '<p class="lead">'+(isApp?'Verify output, add optional marks/result, and approve for the student\'s lab record.':'Send this submission back to the student with feedback so they can revise and resubmit.')+'</p>'+
+      '<form id="revf" novalidate>'+
+      (isApp ? inp('rv-res','Result line (for Lab Record)','text','The program was executed successfully and the output was verified.',0,'The program was executed successfully and the output was verified.')+inp('rv-marks','Marks awarded (optional)','number','e.g. 10',0,'') : '')+
+      '<div class="f"><label for="rv-note">'+(isApp?'Feedback / note (optional)':'Feedback for student *')+'</label><textarea class="inp ta" id="rv-note" rows="3" placeholder="Write helpful comments for the student..."></textarea></div>'+
+      '<div class="banner" id="bn" role="alert"></div>'+
+      '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="submit" class="btn '+(isApp?'ok':'no')+'">'+(isApp?'Approve Submission':'Send Back for Changes')+'</button></div></form>');
+    $('#revf').addEventListener('submit', function(e){
+      e.preventDefault();
+      var note = $('#rv-note').value.trim();
+      if(!isApp && !note){ $('#bn').textContent='Please enter feedback describing what needs to be changed.'; $('#bn').classList.add('on'); return; }
+      var url = '/api/submissions/'+sid+'/'+(isApp?'approve/':'request-correction/');
+      var body = { note: note };
+      if(isApp){
+        body.result = $('#rv-res').value.trim();
+        var mk = $('#rv-marks').value.trim();
+        if(mk !== '') body.marks_awarded = parseFloat(mk);
+      }
+      LaboraAPI.post(url, body).then(function(){
+        closeM(); toast(isApp?'Submission approved':'Changes requested');
+        var rid = location.hash.split('/')[1];
+        return Promise.all([loadCore(), loadRoomDetails(rid)]);
+      }).catch(function(err){ $('#bn').textContent=err.message; $('#bn').classList.add('on'); });
+    });
+  }
+
+  /* ---- Activity Timeline Modal ---- */
+  function openActivityModal(sid){
+    modal('<h2 id="dt">Activity timeline</h2><p class="lead">Loading recorded events…</p><div class="foot"><button type="button" class="btn alt" data-close>Close</button></div>', 'wide');
+    LaboraAPI.get('/api/submissions/'+sid+'/').then(function(d){
+      var s = d.submission, evs = d.events || [], inds = d.indicators || [];
+      var cnt = {paste:0, blocked:0, copy:0, cut:0, other:0};
+      evs.forEach(function(e){
+        if(e.kind==='paste'||e.kind==='paste_blocked'||e.kind==='internal_paste'){ cnt.paste++; if(e.blocked===true||e.kind==='paste_blocked') cnt.blocked++; }
+        else if(e.kind==='copy') cnt.copy++;
+        else if(e.kind==='cut') cnt.cut++;
+        else if(e.kind==='focus_lost'||e.kind==='restricted_key'||e.kind==='context_menu'||e.kind==='fullscreen_exit') cnt.other++;
+      });
+      var listHtml = evs.map(function(e){
+        var tm = new Date(e.created_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+        var badge = e.blocked===true ? '<span class="ob b">Blocked</span>' : (e.blocked===false ? '<span class="ob p">Permitted</span>' : '<span class="ob o">Recorded</span>');
+        return '<div class="ev"><time>'+esc(tm)+'</time><div class="g"><b>'+esc(e.kind_label || e.kind)+'</b><small>'+(e.origin?'Origin: '+esc(e.origin)+' · ':'')+(e.secure_browser?'Secure Browser':'Normal browser')+(e.chars?' · '+e.chars+' chars':'')+'</small></div>'+badge+'</div>';
+      }).join('');
+      modal('<h2 id="dt">Activity timeline</h2><p class="lead"><b>'+esc(s.student_name)+'</b> · '+esc(s.roll_no||'')+' · '+esc(s.practical_title||'')+'</p>'+
+        '<div class="astats">'+[[cnt.paste,'Paste attempts'],[cnt.blocked,'Blocked paste'],[cnt.copy,'Copy attempts'],[cnt.cut,'Cut attempts'],[cnt.other,'Focus / Shortcuts']].map(function(x){
+          return '<div class="ast"><b>'+x[0]+'</b><small>'+x[1]+'</small></div>';
+        }).join('')+'</div>'+
+        (inds.length?'<div class="note2" style="margin-bottom:12px"><b>Review indicators:</b> '+inds.map(function(i){return esc(i.label)+' ('+esc(i.detail)+')';}).join('; ')+'</div>':'')+
+        (evs.length?'<div style="max-height:320px;overflow:auto">'+listHtml+'</div>':'<div class="none">No activity events recorded yet.</div>')+
+        '<div class="note2">Recorded events only. Clipboard contents are never stored.</div>'+
+        '<div class="foot"><button type="button" class="btn alt" data-close>Close</button></div>', 'wide');
+    }).catch(function(err){ toast(err.message); closeM(); });
+  }
+
+  /* ---- Templates Modal for Faculty ---- */
+  function openTemplatesModal(){
+    var html = '<h2 id="dt">Course Lab Record Templates</h2><p class="lead">Manage official Word (.docx) lab record templates per programme, or download the starter template.</p>'+
+      '<div style="display:grid;gap:12px">'+
+      DB.depts.map(function(d){
+        return '<div class="xbox"><div><b>'+esc(d.code)+' · '+esc(d.name)+'</b><p class="sub" style="margin:2px 0 0">'+(d.has_record_template?'Uploaded: '+esc(d.record_template_name):'No custom template uploaded (using default format)')+'</p></div>'+
+          '<div class="acts">'+(d.has_record_template?'<button type="button" class="btn alt sm" data-dltpl="'+d.id+'">'+ICO.dl+'Download</button>':'')+
+          '<label class="btn sm" style="cursor:pointer">'+ICO.up+'Upload .docx<input type="file" class="vh" data-ftpl="'+d.id+'" accept=".doc,.docx"></label></div></div>';
+      }).join('')+
+      '</div><div class="foot"><button type="button" class="btn alt" data-sampletpl="1">'+ICO.dl+'Sample Template</button><button type="button" class="btn" data-close>Done</button></div>';
+    modal(html, 'wide');
+  }
+
+  /* ---- Classroom Edit & Delete Modals ---- */
+  function editRoomModal(id){
+    var r = roomOf(id); if(!r) return;
+    var progs = DB.depts.map(function(d){ return d.code; });
+    if(r.programme_code && progs.indexOf(r.programme_code)<0) progs.push(r.programme_code);
+    modal('<h2 id="dt">Edit Classroom</h2><p class="lead">Update classroom details. The join code stays unchanged.</p><div class="banner" id="bn" role="alert"></div><form id="ef" novalidate>'+
+      inp('en','Room name','text','',1,r.name)+'<div class="two">'+inp('ec','Course code','text','',1,r.course_code)+sel('ep','Programme',progs.map(function(p){return opt(p,p,p===r.programme_code)}).join(''),1)+'</div>'+
+      inp('es','Subject name','text','',1,r.subject_name)+inp('eb','Section / batch (optional)','text','',0,r.batch||'')+
+      '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button class="btn" type="submit">Save changes</button></div></form>');
+    $('#ef').addEventListener('submit', function(e){
+      e.preventDefault(); clr();
+      var n=$('#en').value.trim(), c=$('#ec').value.trim().toUpperCase(), pg=$('#ep').value, sn=$('#es').value.trim(), bt=$('#eb').value.trim();
+      if(!n) return bad('en','Enter a room name.');
+      if(!c) return bad('ec','Enter the course code.');
+      if(!sn) return bad('es','Enter the subject name.');
+      LaboraAPI.patch('/api/classrooms/'+id+'/', { name:n, course_code:c, programme_code:pg, subject_name:sn, batch:bt }).then(function(){
+        closeM(); toast('Classroom updated'); return loadCore();
+      }).catch(function(err){ $('#bn').textContent=err.message; $('#bn').classList.add('on'); });
+    });
+  }
+  function delRoomModal(id){
+    var r = roomOf(id); if(!r) return;
+    modal('<h2 id="dt">Delete this classroom?</h2><p class="lead">You are deleting <b>'+esc(r.name)+'</b> ('+esc(r.course_code)+').</p>'+
+      '<div class="note">Enrolled student user accounts are kept, while this classroom and its practicals are removed.</div>'+
+      '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="button" class="btn danger" data-confirmdelroom="'+id+'">Delete classroom</button></div>');
+  }
+
+  /* ---- Set Up Classroom Wizard (2 Steps + Existing/New/Excel Student Addition) ---- */
+  var WZ = { step:1, kind:'new', roomId:'', draft:{rn:'',cc:'',pg:'',sn:'',bt:''} };
+  var UM = { mode:'existing', x:{stage:'start', rows:[], fileObj:null, sum:null}, flash:'', err:'' };
+
+  function setupModal(preRoom){
+    var pre = preRoom && roomOf(preRoom);
+    var defPg = DB.depts.length ? DB.depts[0].code : 'MCA';
+    WZ = { step: pre?2:1, kind: pre?'existing':'new', roomId: pre?pre.id:'', draft:{rn:'',cc:'',pg:defPg,sn:'',bt:''} };
+    UM = { mode:'existing', x:{stage:'start', rows:[], fileObj:null, sum:null}, flash:'', err:'' };
+    if(pre && !DB.availStudents[pre.id]) loadRoomDetails(pre.id);
+    modal('<div id="wz"></div>');
+    drawWZ();
+  }
+  function wzStepper(){
+    return '<ol class="wz"><li class="'+(WZ.step===1?'cur':'done')+'"><i>'+(WZ.step>1?'✓':'1')+'</i><span>Step 1 · Classroom details</span></li><li class="'+(WZ.step===2?'cur':'')+'"><i>2</i><span>Step 2 · Add students</span></li></ol>';
+  }
+  function drawWZ(){
+    var el = $('#wz'); if(!el) return;
+    $('.dlg').classList.toggle('wide', WZ.step===2);
+    el.innerHTML = WZ.step===1 ? wzStep1() : wzStep2();
+    if(WZ.step===1) bindStep1(); else drawUM();
+  }
+  function wzStep1(){
+    var d=WZ.draft, ex=WZ.kind==='existing', has=DB.rooms.length>0;
+    var progs = DB.depts.map(function(x){ return x.code; });
+    if(!progs.length) progs = ['MCA', 'MSc'];
+    var h='<h2 id="dt">Set Up Classroom</h2><p class="lead">'+(ex?'Choose an existing classroom to add students to.':'Enter classroom details, then add students individually or via Excel.')+'</p>'+wzStepper();
+    if(has) h+='<div class="seg" role="tablist"><button type="button" role="tab" data-wzk="new" aria-selected="'+!ex+'">Create new classroom</button><button type="button" role="tab" data-wzk="existing" aria-selected="'+ex+'">Add students to existing classroom</button></div>';
+    h+='<div class="banner" id="bn" role="alert"></div><form id="rf" novalidate>';
+    if(ex){
+      h+=sel('ex','Classroom',DB.rooms.map(function(r){return opt(r.id, r.name+' · '+r.course_code, String(r.id)===String(WZ.roomId))}).join(''),1)+
+        '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="submit" class="btn">Next: Add students'+ICO.arr+'</button></div>';
+    } else {
+      h+=inp('rn','Room name','text','e.g. MCA Batch A – Programming Lab',1,d.rn)+
+        '<div class="two">'+inp('cc','Course code','text','e.g. MCA301',1,d.cc)+sel('pg','Programme',progs.map(function(p){return opt(p,p,p===d.pg)}).join(''),1)+'</div>'+
+        inp('sn','Subject name','text','e.g. Programming Laboratory',1,d.sn)+inp('bt','Section / batch (optional)','text','e.g. 2025-27 / Batch A',0,d.bt)+
+        '<div class="foot"><button type="button" class="btn alt" data-close>Cancel</button><button type="button" class="btn alt" data-wz="only">Create classroom only</button><button type="submit" class="btn">Next: Add students'+ICO.arr+'</button></div>';
+    }
+    return h+'</form>';
+  }
+  function readDraft(){
+    if(!$('#rn')) return;
+    WZ.draft = { rn:$('#rn').value.trim(), cc:$('#cc').value.trim().toUpperCase(), pg:$('#pg').value, sn:$('#sn').value.trim(), bt:$('#bt').value.trim() };
+  }
+  function bindStep1(){
+    $('#rf').addEventListener('submit', function(e){
+      e.preventDefault();
+      if(WZ.kind==='existing'){ WZ.roomId = $('#ex').value; WZ.step=2; drawWZ(); loadRoomDetails(WZ.roomId); return; }
+      createRoomFromDraft(function(){ WZ.step=2; drawWZ(); loadRoomDetails(WZ.roomId); });
+    });
+  }
+  function createRoomFromDraft(cb){
+    clr(); readDraft(); var d=WZ.draft, ok=true;
+    if(!d.rn) ok=bad('rn','Enter a room name.');
+    if(!d.cc) ok=bad('cc','Enter the course code.');
+    if(!d.sn) ok=bad('sn','Enter the subject name.');
+    if(!ok) return;
+    LaboraAPI.post('/api/classrooms/', {
+      name: d.rn, course_code: d.cc, programme_code: d.pg, subject_name: d.sn, batch: d.bt
+    }).then(function(room){
+      WZ.roomId = room.id; WZ.kind = 'existing';
+      return loadCore().then(function(){ if(cb) cb(room); });
+    }).catch(function(err){ $('#bn').textContent=err.message; $('#bn').classList.add('on'); });
+  }
+
+  function wzStep2(){
+    var r = roomOf(WZ.roomId) || {};
+    return '<h2 id="dt">Add Students to Classroom</h2><p class="lead">Assign existing students, create a new student account, or bulk import via Excel.</p>'+wzStepper()+
+      '<div class="dl info" style="margin-bottom:14px"><div><dt>Classroom</dt><dd>'+esc(r.name||'')+'</dd></div><div><dt>Course code</dt><dd>'+esc(r.course_code||'')+'</dd></div><div><dt>Programme</dt><dd>'+esc(r.programme_code||'')+(r.batch?' · '+esc(r.batch):'')+'</dd></div><div><dt>Join code</dt><dd>'+esc(r.join_code||'')+'</dd></div></div>'+
+      '<div class="seg" role="tablist"><button type="button" role="tab" data-um="existing" aria-selected="true">Add existing student</button><button type="button" role="tab" data-um="single" aria-selected="false">Create new student</button><button type="button" role="tab" data-um="excel" aria-selected="false">Import using Excel</button></div>'+
+      '<div id="umbody"></div><div class="foot wf"><button type="button" class="btn" data-wz="finish">Done</button></div>';
+  }
+  function drawUM(){
+    document.querySelectorAll('[data-um]').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.um===UM.mode)); });
+    var box = $('#umbody'); if(!box) return;
+    if(UM.mode==='existing'){ box.innerHTML = existingStuView(); bindExistingStu(); }
+    else if(UM.mode==='single'){ box.innerHTML = singleForm(); bindSingle(); }
+    else { box.innerHTML = excelView(); }
+  }
+  function existingStuView(){
+    var fl=UM.flash; UM.flash=''; var er=UM.err; UM.err='';
+    var avail = DB.availStudents[WZ.roomId] || [];
+    return (fl?'<div class="banner on okb">'+esc(fl)+'</div>':'')+(er?'<div class="banner on">'+esc(er)+'</div>':'')+
+      '<form id="exadd" novalidate><div class="two">'+
+      inp('ex-ident','Search or enter Roll No / Email','text','e.g. MCA25001',0,'')+
+      '<div class="f"><label for="ex-pick">Or pick available student</label><select class="inp" id="ex-pick"><option value="">Select student…</option>'+avail.map(function(s){
+        return '<option value="'+s.id+'">'+esc(s.full_name)+' ('+esc(s.roll_no||s.username)+')</option>';
+      }).join('')+'</select></div></div>'+
+      '<div class="foot" style="margin-top:0"><button type="submit" class="btn">Add to Classroom</button></div></form>';
+  }
+  function bindExistingStu(){
+    $('#exadd').addEventListener('submit', function(e){
+      e.preventDefault();
+      var ident=$('#ex-ident').value.trim(), sid=$('#ex-pick').value;
+      if(!ident && !sid){ UM.err='Select a student or enter a roll number / email.'; drawUM(); return; }
+      var payload = sid ? { student_id: parseInt(sid, 10) } : { identifier: ident };
+      LaboraAPI.post('/api/classrooms/'+WZ.roomId+'/add-student/', payload).then(function(res){
+        UM.flash = res.student.full_name + ' added to classroom.';
+        return Promise.all([loadCore(), loadRoomDetails(WZ.roomId)]).then(function(){ drawUM(); });
+      }).catch(function(err){ UM.err = err.message; drawUM(); });
+    });
+  }
+  function singleForm(){
+    var fl=UM.flash; UM.flash=''; var er=UM.err; UM.err='';
+    return (fl?'<div class="banner on okb">'+esc(fl)+'</div>':'')+(er?'<div class="banner on">'+esc(er)+'</div>':'')+
+      '<form id="uf" novalidate>'+inp('un','Full name','text','Full name',1)+
+      '<div class="two">'+inp('ue','Email / username','text','student@labora.edu',1)+inp('ug','Register number','text','e.g. MCA25010',1)+'</div>'+
+      inp('up','Initial password','password','At least 6 characters',1,'','Hashed on server.')+
+      '<div class="foot" style="margin-top:0"><button class="btn" type="submit">Create &amp; Add Student</button></div></form>';
+  }
+  function bindSingle(){
+    $('#uf').addEventListener('submit', function(e){
+      e.preventDefault(); clr();
+      var n=$('#un').value.trim(), em=$('#ue').value.trim().toLowerCase(), rg=$('#ug').value.trim().toUpperCase(), pw=$('#up').value;
+      var ok=true;
+      if(!n) ok=bad('un','Enter full name.');
+      if(!em) ok=bad('ue','Enter email.');
+      if(!rg) ok=bad('ug','Enter register number.');
+      if(pw.length<6) ok=bad('up','Password must be at least 6 characters.');
+      if(!ok) return;
+      LaboraAPI.post('/api/classrooms/'+WZ.roomId+'/add-student/', {
+        full_name: n, email: em, username: em, roll_no: rg, password: pw
+      }).then(function(res){
+        UM.flash = res.student.full_name + ' created and added to classroom.';
+        return Promise.all([loadCore(), loadRoomDetails(WZ.roomId)]).then(function(){ drawUM(); });
+      }).catch(function(err){ UM.err = err.message; drawUM(); });
+    });
+  }
+
+  var STEPS=['Download template','Upload file','Preview data','Validation results','Confirm import','Import summary'];
+  function stepper(cur){ return '<ol class="stp">'+STEPS.map(function(s,i){var n=i+1;return '<li class="'+(n<cur?'done':n===cur?'cur':'')+'"><i>'+(n<cur?'✓':n)+'</i><span>'+s+'</span></li>';}).join('')+'</ol>'; }
+  function excelView(){
+    var x=UM.x;
+    if(x.stage==='start'){
+      return stepper(1)+'<div class="xbox"><div><b>1 · Download Excel Template</b><p class="sub" style="margin:2px 0 0">Columns: Student Name, Student Email, Username (optional), Register Number.</p></div><button type="button" class="btn alt" data-xl="tpl">'+ICO.dl+'Download Excel Template</button></div>'+
+        '<div class="xbox col"><b>2 · Upload Excel or CSV File</b><label class="drop" id="drop"><input class="vh" type="file" id="xf" accept=".xlsx,.csv"><span class="ic">'+ICO.up+'</span><span><b>Choose an .xlsx or .csv file</b><br><small>or drop it here</small></span></label></div>';
+    }
+    if(x.stage==='preview'){
+      var okN=x.rows.filter(function(r){return r.ok}).length, badN=x.rows.length-okN;
+      return stepper(5)+'<div class="xsum"><span><b>'+esc(x.file)+'</b></span><span class="st a">'+okN+' valid</span><span class="st '+(badN?'r':'p')+'">'+badN+' with errors</span></div>'+
+        (badN?'<div class="verr"><b>Validation results</b><ul>'+x.rows.filter(function(r){return !r.ok}).map(function(r){return '<li><b>Row '+r.row+':</b> '+esc(r.reason)+'</li>';}).join('')+'</ul></div>':'<p class="sub" style="margin:0 0 12px">All rows passed validation.</p>')+
+        '<div class="tw"><table class="tbl"><thead><tr><th>Row</th><th>Name</th><th>Email</th><th>Reg. no.</th><th>Action</th><th>Status</th></tr></thead><tbody>'+
+        x.rows.map(function(r){
+          return '<tr class="'+(r.ok?'':'bad')+'"><td>'+r.row+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.roll_no)+'</td><td>'+(r.action==='enroll_existing'?'Enroll existing':'Create &amp; enroll')+'</td><td>'+(r.ok?'<span class="st a">Valid</span>':'<span class="st r">Error</span>')+'</td></tr>';
+        }).join('')+'</tbody></table></div>'+
+        '<div class="foot"><button type="button" class="btn alt" data-xl="reset">Choose another file</button><button type="button" class="btn" data-xl="go"'+(okN?'':' disabled')+'>Confirm Import ('+okN+')</button></div>';
+    }
+    var s=x.sum;
+    return stepper(6)+'<div class="xsum"><span class="st a">'+s.added+' student'+(s.added===1?'':'s')+' added</span><span class="st '+(s.failed?'r':'p')+'">'+s.failed+' row'+(s.failed===1?'':'s')+' failed</span></div>'+
+      (s.failed?'<div class="verr"><b>Rows not imported</b><ul>'+s.errors.map(function(r){return '<li><b>Row '+r.row+':</b> '+esc(r.reason)+'</li>';}).join('')+'</ul></div>':'')+
+      '<div class="foot"><button type="button" class="btn alt" data-xl="reset">Import another file</button></div>';
+  }
+
+  /* ---- Practical Builder ---- */
+  function blankP(room){
+    var n=0; DB.practicals.forEach(function(p){ if(String(p.classroom)===String(room) && p.experiment_no>n) n=p.experiment_no; });
+    return {
+      id:null, classroom:room, experiment_no:n+1, title:'', language:'python', language_label:'Python', is_published:false,
+      question:'', aim:'', constraints:'', sample_input:'', sample_output:'', extra_instructions:'',
+      starter_code:'', expected_structure:'', time_limit:2, memory_limit:256, comparison_mode:'trim',
+      test_cases:[{input_data:'',expected_output:'',is_hidden:false}],
+      submission_instructions:'', due_date:'', max_marks:'', evaluation_criteria:[], required_details:['aim','code','output']
+    };
+  }
+  function md(s){
+    var h=esc(s||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>'), out=[], list=false;
+    h.split('\n').forEach(function(l){ if(/^\s*[-•] /.test(l)){ if(!list){out.push('<ul>');list=true;} out.push('<li>'+l.replace(/^\s*[-•] /,'')+'</li>'); } else { if(list){out.push('</ul>');list=false;} if(l.trim()) out.push('<p>'+l+'</p>'); } });
+    if(list) out.push('</ul>'); return out.join('');
+  }
+  function tb(id){ return '<div class="tb" role="toolbar"><button type="button" data-fmt="b" data-for="'+id+'"><b>B</b></button><button type="button" data-fmt="l" data-for="'+id+'">• List</button><button type="button" data-fmt="c" data-for="'+id+'">&lt;/&gt; Code</button></div>'; }
+  function ta(id, label, rows, val, o){
+    o=o||{};
+    return '<div class="f" id="f-'+id+'"><label for="'+id+'">'+label+(o.req?' <em aria-hidden="true">*</em>':'')+'</label>'+(o.rich?tb(id):'')+'<textarea class="inp ta'+(o.mono?' mono':'')+'" id="'+id+'" rows="'+rows+'" placeholder="'+esc(o.ph||'')+'">'+esc(val||'')+'</textarea>'+(o.hint?'<div class="hint">'+o.hint+'</div>':'')+'<div class="msg" id="m-'+id+'" role="alert"></div></div>';
+  }
+  function testRow(t, i){
+    return '<div class="tc"><div class="tch"><b>Test case '+(i+1)+'</b><label class="chk2"><input type="checkbox" class="t-h"'+(t.is_hidden?' checked':'')+'> Hidden</label><button type="button" class="btn no sm" data-deltc="'+i+'">Remove</button></div>'+
+      '<div class="two"><div class="f"><label>Input</label><textarea class="inp ta mono t-in" rows="3">'+esc(t.input_data||'')+'</textarea></div><div class="f"><label>Expected output</label><textarea class="inp ta mono t-out" rows="3">'+esc(t.expected_output||'')+'</textarea></div></div></div>';
+  }
+  function critRow(c, i){
+    return '<div class="cr"><input class="inp cr-n" placeholder="Criterion, e.g. Correct output" value="'+esc(c.name||'')+'"><input class="inp cr-m" type="number" min="0" step="0.5" placeholder="Marks" value="'+esc(c.marks==null?'':c.marks)+'"><button type="button" class="btn alt sm" data-delcr="'+i+'">Remove</button></div>';
+  }
+  function accOpen(key, num, title, sub){
+    var on = BTAB === key;
+    return '<section class="acc'+(on?' open':'')+'" id="acc-'+key+'"><h2 class="acc-h"><button type="button" id="tab-'+key+'" data-btab="'+key+'" aria-expanded="'+on+'"><span class="acc-n">'+num+'</span><span class="acc-t">'+title+'<small>'+sub+'</small></span><span class="acc-c"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></button></h2><div class="acc-b"><div class="acc-i"><div class="bp" id="pane-'+key+'">';
+  }
+  var ACC_END = '</div></div></div></section>';
+
+  function vBuilder(rid, pid){
+    var key = rid+'/'+pid;
+    if(BKEY !== key){
+      var p0 = pid==='new' ? null : DB.practicals.filter(function(x){ return String(x.id)===String(pid); })[0];
+      if(pid!=='new' && !p0) return '<div class="empty"><h3>Practical not found</h3><a class="btn" href="#rooms">Back to My Classrooms</a></div>';
+      BKEY = key;
+      BLD = p0 ? JSON.parse(JSON.stringify(p0)) : blankP(rid);
+      if(!BLD.test_cases || !BLD.test_cases.length) BLD.test_cases = [{input_data:'',expected_output:'',is_hidden:false}];
+      if(!Array.isArray(BLD.evaluation_criteria)) BLD.evaluation_criteria = [];
+      if(!Array.isArray(BLD.required_details)) BLD.required_details = ['aim','code','output'];
+    }
+    var p = BLD, room = roomOf(p.classroom) || roomOf(rid), edit = !!p.id;
+    var roomOpts = DB.rooms.map(function(r){ return opt(r.id, r.course_code+' · '+r.subject_name+' — '+r.name, String(r.id)===String(p.classroom)); }).join('');
+    var curLangLabel = p.language_label || ({python:'Python',java:'Java',c:'C',cpp:'C++',javascript:'JavaScript'}[p.language] || 'Python');
+    var dlVal = p.due_date ? String(p.due_date).slice(0, 16) : '';
+    return '<nav class="crumb"><a href="#rooms">My Classrooms</a><span aria-hidden="true">/</span><a href="#room/'+esc(p.classroom)+'">'+esc(room?room.name:'Room')+'</a><span aria-hidden="true">/</span><span>'+(edit?'Edit':'Create')+' Practical</span></nav>'+
+      '<div class="rhead"><div><h1 class="t">'+(edit?'Edit Practical':'Create Practical')+'</h1><p class="sub">Students see a practical only after it is published to their classroom.</p></div><span class="st '+(p.is_published?'a':'p')+'">'+(p.is_published?'Published':'Draft')+'</span></div>'+
+      '<form id="bform" novalidate autocomplete="off"><div class="accs">'+
+      accOpen('basic',1,'Basic Info','Classroom, experiment number, title and problem description')+
+        sel('b-room','Classroom / subject',roomOpts,1)+
+        '<div class="two" style="margin-top:16px">'+inp('b-exp','Experiment number','number','1',1,p.experiment_no)+sel('b-lang','Programming language',LANGS.map(function(l){return opt(l,l,l===curLangLabel)}).join(''),1)+'</div>'+
+        inp('b-title','Practical title','text','e.g. Reverse a string',1,p.title)+
+        ta('d-aim','Aim (shown in Lab Record)',2,p.aim,{ph:'To write a program to...'})+
+        ta('d-problem','Problem statement',6,p.question,{req:1,rich:1,ph:'Describe what the student must solve.'})+
+        ta('d-constraints','Constraints (optional)',2,p.constraints)+
+        '<div class="two">'+ta('d-sampleIn','Sample input',3,p.sample_input,{mono:1})+ta('d-sampleOut','Sample output',3,p.sample_output,{mono:1})+'</div>'+
+        ta('d-extra','Additional instructions (optional)',2,p.extra_instructions,{rich:1})+ACC_END+
+      accOpen('code',2,'Code','Starter code, limits and test cases')+
+        '<div class="two">'+inp('c-time','Time limit (seconds)','number','2',0,p.time_limit||2)+inp('c-mem','Memory limit (MB)','number','256',0,p.memory_limit||256)+'</div>'+
+        ta('c-starter','Starter code / template',6,p.starter_code,{mono:1})+
+        ta('c-structure','Expected code structure (optional)',2,p.expected_structure)+
+        '<h3 class="sh">Test cases</h3><div id="tcs">'+p.test_cases.map(testRow).join('')+'</div><button type="button" class="btn alt sm" data-addtc>'+ICO.plus+'Add test case</button>'+
+        '<p class="hint" style="margin-top:10px">Visible test cases are shown to students. Hidden test cases are evaluated on submission and never revealed to students.</p>'+ACC_END+
+      accOpen('sub',3,'Submission','Instructions, deadline, marks and evaluation')+
+        ta('s-instr','Submission instructions',3,p.submission_instructions,{rich:1})+
+        '<div class="two">'+inp('s-dl','Deadline (optional)','datetime-local','',0,dlVal)+inp('s-marks','Maximum marks (optional)','number','e.g. 10',0,p.max_marks||'')+'</div>'+
+        '<h3 class="sh">Evaluation criteria (optional)</h3><div id="crs">'+p.evaluation_criteria.map(critRow).join('')+'</div><button type="button" class="btn alt sm" data-addcr>'+ICO.plus+'Add criterion</button>'+
+        '<h3 class="sh">Required lab record details</h3><div class="reqs">'+REQS.map(function(r){ return '<label class="chk2"><input type="checkbox" class="req" value="'+r[0]+'"'+(p.required_details.indexOf(r[0])>-1?' checked':'')+'> '+r[1]+'</label>'; }).join('')+'</div>'+ACC_END+
+      '</div><div class="banner" id="berr" role="alert"></div>'+
+      '<div class="bact"><button type="button" class="btn alt" data-bact="draft">Save as Draft</button><span class="sp"></span><button type="button" class="btn alt" data-bact="prev">Preview Practical</button><button type="button" class="btn" data-bact="pub">Publish Practical</button></div></form>';
+  }
+  function g(id){ var e=$('#'+id); return e ? e.value : ''; }
+  function readB(){
+    var b=BLD; if(!$('#bform')) return b;
+    b.classroom = g('b-room');
+    b.experiment_no = parseInt(g('b-exp'), 10) || 1;
+    b.title = g('b-title').trim();
+    b.language_label = g('b-lang');
+    b.language = ({'Python':'python','Java':'java','C':'c','C++':'cpp','JavaScript':'javascript'})[b.language_label] || 'python';
+    b.aim = g('d-aim');
+    b.question = g('d-problem');
+    b.constraints = g('d-constraints');
+    b.sample_input = g('d-sampleIn');
+    b.sample_output = g('d-sampleOut');
+    b.extra_instructions = g('d-extra');
+    b.time_limit = parseFloat(g('c-time')) || 2;
+    b.memory_limit = parseInt(g('c-mem'), 10) || 256;
+    b.starter_code = g('c-starter');
+    b.expected_structure = g('c-structure');
+    b.test_cases = [].map.call(document.querySelectorAll('.tc'), function(r, idx){
+      return { order: idx+1, input_data: r.querySelector('.t-in').value, expected_output: r.querySelector('.t-out').value, is_hidden: r.querySelector('.t-h').checked };
+    });
+    b.submission_instructions = g('s-instr');
+    b.due_date = g('s-dl') || null;
+    b.max_marks = g('s-marks') || null;
+    b.evaluation_criteria = [].map.call(document.querySelectorAll('.cr'), function(r){
+      return { name: r.querySelector('.cr-n').value, marks: r.querySelector('.cr-m').value };
+    });
+    b.required_details = [].map.call(document.querySelectorAll('.req:checked'), function(x){ return x.value; });
+    return b;
+  }
+  function studentView(p){
+    var r=roomOf(p.classroom)||{}, sec=function(t,b){return b&&String(b).trim()?'<section class="pvs"><h4>'+t+'</h4>'+b+'</section>':''};
+    var vis=(p.test_cases||[]).filter(function(t){return !t.is_hidden && (t.expected_output||'').trim()!=='';});
+    var hid=(p.test_cases||[]).filter(function(t){return t.is_hidden && (t.expected_output||'').trim()!=='';}).length;
+    var sample=(p.sample_input||p.sample_output?'<div class="two"><div><small>Input</small><pre class="src">'+esc(p.sample_input)+'</pre></div><div><small>Output</small><pre class="src">'+esc(p.sample_output)+'</pre></div></div>':'')+
+      vis.map(function(t,i){return '<div class="two"><div><small>Test '+(i+1)+' input</small><pre class="src">'+esc(t.input_data)+'</pre></div><div><small>Expected output</small><pre class="src">'+esc(t.expected_output)+'</pre></div></div>';}).join('');
+    return '<div class="pv"><div class="pvh"><span class="code">'+esc(r.course_code||p.subject_code||'')+'</span><h3>Exp '+esc(p.experiment_no)+' · '+esc(p.title||'Untitled')+'</h3><div class="tag"><span class="pill">'+esc(p.language_label||p.language)+'</span>'+(p.max_marks?'<span class="pill">'+esc(p.max_marks)+' marks</span>':'')+'</div></div>'+
+      sec('Problem statement', md(p.question))+sec('Constraints', md(p.constraints))+sec('Samples', sample)+
+      (hid?'<p class="hint">'+hid+' hidden test case'+(hid===1?'':'s')+' will be used during evaluation.</p>':'')+
+      sec('Starter code', p.starter_code?'<pre class="src">'+esc(p.starter_code)+'</pre>':'')+
+      sec('How to submit', md(p.submission_instructions))+'</div>';
+  }
+  function savePractical(b, publish){
+    var payload = Object.assign({}, b, {
+      classroom: parseInt(b.classroom, 10),
+      is_published: publish,
+      status: publish ? 'published' : 'draft',
+      evaluation_criteria: (b.evaluation_criteria || []).filter(function(c){ return c.name.trim() || String(c.marks).trim(); })
+    });
+    var req = b.id ? LaboraAPI.patch('/api/practicals/'+b.id+'/', payload) : LaboraAPI.post('/api/practicals/', payload);
+    req.then(function(saved){
+      toast(publish ? 'Practical published' : 'Saved as draft');
+      BKEY = null;
+      return loadCore().then(function(){
+        if(publish){ TAB='practicals'; location.hash='#room/'+saved.classroom; }
+        else { location.hash='#practical/'+saved.classroom+'/'+saved.id; }
+      });
+    }).catch(function(err){
+      var be = $('#berr'); if(be){ be.textContent = err.message; be.classList.add('on'); }
+    });
+  }
+
+  function render(){
+    var h = (location.hash || '#rooms').slice(1).split('/');
+    $('#root').innerHTML = shell(h[0]==='room' ? vRoom(h[1]) : (h[0]==='practical' ? vBuilder(h[1], h[2]||'new') : vRooms()));
+    window.scrollTo(0, 0);
+  }
+  function rerenderKeep(){ var y=scrollY; render(); scrollTo(0, y); }
+
+  window.addEventListener('hashchange', function(){ FILT='all'; OPEN={}; BKEY=null; render(); });
+  document.addEventListener('click', function(e){
+    var kb = e.target.closest('.kebab');
+    if(kb){
+      var id=kb.dataset.k, m=document.createElement('div');
+      if($('#kmenu')) $('#kmenu').remove();
+      m.id='kmenu'; m.className='kmenu';
+      m.innerHTML='<button type="button" data-ked="'+id+'">'+ICO.edit+'Edit Classroom</button><button type="button" class="dg" data-kdel="'+id+'">'+ICO.trash+'Delete Classroom</button>';
+      document.body.appendChild(m);
+      var r=kb.getBoundingClientRect();
+      m.style.top=(r.bottom+6)+'px'; m.style.left=Math.max(8, r.right-m.offsetWidth)+'px';
+      MENU={btn:kb}; return;
+    }
+    if(MENU && !e.target.closest('#kmenu')){ if($('#kmenu')) $('#kmenu').remove(); MENU=null; }
+    var card = e.target.closest('.rc[data-open]');
+    if(card){ location.hash='#room/'+card.dataset.open; return; }
+    var t = e.target.closest('button,a'); if(!t) return;
+    if(t.hasAttribute('data-close')) return closeM();
+    if(t.id==='so'){ LaboraAPI.logout(); return; }
+    if(t.dataset.open) location.hash='#room/'+t.dataset.open;
+    else if(t.dataset.ked){ if($('#kmenu'))$('#kmenu').remove(); editRoomModal(t.dataset.ked); }
+    else if(t.dataset.kdel){ if($('#kmenu'))$('#kmenu').remove(); delRoomModal(t.dataset.kdel); }
+    else if(t.dataset.confirmdelroom){
+      LaboraAPI.del('/api/classrooms/'+t.dataset.confirmdelroom+'/').then(function(){
+        closeM(); toast('Classroom deleted'); location.hash='#rooms'; return loadCore();
+      }).catch(function(err){ toast(err.message); });
+    }
+    else if(t.dataset.act==='setup') setupModal(t.dataset.room);
+    else if(t.dataset.act==='templates') openTemplatesModal();
+    else if(t.dataset.dltpl){ LaboraAPI.download('/api/departments/'+t.dataset.dltpl+'/template/','template.docx').then(LaboraAPI.triggerSave).catch(function(err){toast(err.message);}); }
+    else if(t.dataset.sampletpl){ LaboraAPI.download('/api/admin/sample-record-template/?type=record','LABORA_LabRecord_Template_SAMPLE.docx').then(LaboraAPI.triggerSave).catch(function(err){toast(err.message);}); }
+    else if(t.dataset.wzk){ readDraft(); WZ.kind=t.dataset.wzk; drawWZ(); }
+    else if(t.dataset.wz==='only') createRoomFromDraft(function(room){ closeM(); toast('Classroom created · code '+room.join_code); });
+    else if(t.dataset.wz==='finish'){ closeM(); render(); }
+    else if(t.dataset.um){ UM.mode=t.dataset.um; drawUM(); }
+    else if(t.dataset.tab){ TAB=t.dataset.tab; rerenderKeep(); }
+    else if(t.dataset.view){ OPEN[t.dataset.view]=!OPEN[t.dataset.view]; rerenderKeep(); }
+    else if(t.dataset.review){ reviewModal(t.dataset.sid, t.dataset.review); }
+    else if(t.dataset.actv){ openActivityModal(t.dataset.actv); }
+    else if(t.dataset.remove){
+      var rid=location.hash.split('/')[1];
+      LaboraAPI.post('/api/classrooms/'+rid+'/remove-student/', {student_id: parseInt(t.dataset.remove, 10)}).then(function(){
+        toast('Student removed from classroom'); return Promise.all([loadCore(), loadRoomDetails(rid)]);
+      }).catch(function(err){ toast(err.message); });
+    }
+    else if(t.dataset.act==='prac'){ if(!DB.rooms.length) toast('Set up a classroom first.'); else { BTAB='basic'; location.hash='#practical/'+DB.rooms[0].id+'/new'; } }
+    else if(t.dataset.newp){ BTAB='basic'; location.hash='#practical/'+t.dataset.newp+'/new'; }
+    else if(t.dataset.editp){ var ep=DB.practicals.filter(function(x){return String(x.id)===String(t.dataset.editp)})[0]; if(ep){ BTAB='basic'; location.hash='#practical/'+ep.classroom+'/'+ep.id; } }
+    else if(t.dataset.viewp){ var vp=DB.practicals.filter(function(x){return String(x.id)===String(t.dataset.viewp)})[0]; if(vp) modal('<h2 id="dt" class="vh">Practical preview</h2><p class="lead">'+(vp.is_published?'Visible to students.':'Draft only.')+'</p>'+studentView(vp)+'<div class="foot"><button type="button" class="btn alt" data-close>Close</button></div>','wide'); }
+    else if(t.dataset.delp){
+      var pid=t.dataset.delp;
+      LaboraAPI.del('/api/practicals/'+pid+'/').then(function(){ toast('Practical deleted'); return loadCore(); }).catch(function(err){toast(err.message);});
+    }
+    else if(t.dataset.xl==='tpl'){
+      LaboraAPI.download('/api/classrooms/'+WZ.roomId+'/excel-template/', 'labora-students-template.xlsx').then(LaboraAPI.triggerSave).catch(function(err){toast(err.message);});
+    }
+    else if(t.dataset.xl==='reset'){ UM.x={stage:'start',rows:[],fileObj:null,sum:null}; drawUM(); }
+    else if(t.dataset.xl==='go'){
+      if(!UM.x.fileObj) return;
+      var fd=new FormData(); fd.append('file', UM.x.fileObj);
+      LaboraAPI.upload('/api/classrooms/'+WZ.roomId+'/import-students/', fd).then(function(res){
+        UM.x={stage:'summary', sum:res}; drawUM();
+        return Promise.all([loadCore(), loadRoomDetails(WZ.roomId)]);
+      }).catch(function(err){ toast(err.message); });
+    }
+    else if(t.dataset.btab){
+      BTAB = BTAB===t.dataset.btab ? '' : t.dataset.btab;
+      ['basic','code','sub'].forEach(function(k){ var a=$('#acc-'+k); if(a) a.classList.toggle('open', k===BTAB); });
+    }
+    else if(t.dataset.fmt){
+      var ta_=$('#'+t.dataset.for); if(ta_){ var a_=ta_.selectionStart,b_=ta_.selectionEnd,v_=ta_.value,sel_=v_.slice(a_,b_),k_=t.dataset.fmt,ins;
+        if(k_==='l')ins=(sel_||'item').split('\n').map(function(l){return '- '+l;}).join('\n'); else{ var m_=k_==='b'?'**':'`'; ins=m_+(sel_||'text')+m_; }
+        ta_.value=v_.slice(0,a_)+ins+v_.slice(b_); ta_.focus(); }
+    }
+    else if(t.dataset.addtc!==undefined){ readB(); BLD.test_cases.push({input_data:'',expected_output:'',is_hidden:false}); rerenderKeep(); }
+    else if(t.dataset.deltc){ readB(); BLD.test_cases.splice(+t.dataset.deltc,1); if(!BLD.test_cases.length)BLD.test_cases.push({input_data:'',expected_output:'',is_hidden:false}); rerenderKeep(); }
+    else if(t.dataset.addcr!==undefined){ readB(); BLD.evaluation_criteria.push({name:'',marks:''}); rerenderKeep(); }
+    else if(t.dataset.delcr){ readB(); BLD.evaluation_criteria.splice(+t.dataset.delcr,1); rerenderKeep(); }
+    else if(t.dataset.bact){
+      var b=readB();
+      if(t.dataset.bact==='prev') modal('<h2 id="dt" class="vh">Practical preview</h2><p class="lead">Preview: how students will see it.</p>'+studentView(b)+'<div class="foot"><button type="button" class="btn alt" data-close>Back to editing</button></div>','wide');
+      else savePractical(b, t.dataset.bact==='pub');
+    }
+    else if(t.dataset.copy){
+      try{ navigator.clipboard.writeText(t.dataset.copy).then(function(){toast('Join code copied');}); }catch(_){ toast('Code: '+t.dataset.copy); }
+    }
+  });
+
+  document.addEventListener('change', function(e){
+    var t=e.target;
+    if(t.id==='sfilter'){ FILT=t.value; rerenderKeep(); return; }
+    if(t.id==='xf' && t.files[0]){
+      var f=t.files[0], fd=new FormData(); fd.append('file', f);
+      LaboraAPI.upload('/api/classrooms/'+WZ.roomId+'/import-students/preview/', fd).then(function(res){
+        UM.x={stage:'preview', file:res.file, rows:res.rows, fileObj:f}; drawUM();
+      }).catch(function(err){ toast(err.message); t.value=''; });
+      return;
+    }
+    if(t.dataset.ftpl && t.files[0]){
+      var fd2=new FormData(); fd2.append('file', t.files[0]);
+      LaboraAPI.upload('/api/departments/'+t.dataset.ftpl+'/template/', fd2).then(function(){
+        toast('Template uploaded'); return loadCore().then(openTemplatesModal);
+      }).catch(function(err){ toast(err.message); t.value=''; });
+    }
+  });
+
+  LaboraAPI.requireRole(['teacher', 'admin']).then(function(me){
+    DB.me = me;
+    return loadCore();
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

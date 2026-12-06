@@ -35,7 +35,11 @@ def compute_indicators(sub: Submission) -> list[dict]:
                       f"(largest {max(e.chars for e in big)}).",
         })
 
-    blocked = sum(1 for e in events if e.kind in (ActivityEvent.Kind.PASTE_BLOCKED, ActivityEvent.Kind.DROP_BLOCKED))
+    blocked = sum(
+        1 for e in events
+        if e.kind in (ActivityEvent.Kind.PASTE_BLOCKED, ActivityEvent.Kind.DROP_BLOCKED)
+        or (e.kind == ActivityEvent.Kind.PASTE and e.blocked is True)
+    )
     if blocked:
         out.append({"code": "blocked_paste", "label": "Blocked paste attempts",
                     "detail": f"{blocked} attempt(s) to paste or drop content from outside LABORA."})
@@ -45,12 +49,19 @@ def compute_indicators(sub: Submission) -> list[dict]:
         out.append({"code": "left_window", "label": "Left the window",
                     "detail": f"Left the workspace / fullscreen {left} time(s)."})
 
+    restricted_keys = sum(
+        1 for e in events if e.kind in (ActivityEvent.Kind.RESTRICTED_KEY, ActivityEvent.Kind.CONTEXT_MENU)
+    )
+    if restricted_keys:
+        out.append({"code": "restricted_action", "label": "Restricted actions",
+                    "detail": f"{restricted_keys} restricted shortcut or context menu attempt(s)."})
+
     alerts = [e for e in events if e.kind == ActivityEvent.Kind.SECURE_ALERT]
     if alerts:
         out.append({"code": "secure_alert", "label": "Secure browser alerts",
                     "detail": "; ".join(sorted({str(e.detail.get('message', 'alert')) for e in alerts}))[:300]})
 
-    if sub.practical.restricted and events and not any(e.secure_browser for e in events):
+    if sub.practical and sub.practical.restricted and events and not any(e.secure_browser for e in events):
         out.append({"code": "normal_browser", "label": "Normal browser",
                     "detail": "Work was done outside the LABORA Secure Browser."})
 

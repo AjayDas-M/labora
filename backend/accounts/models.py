@@ -5,6 +5,13 @@ from django.db import models
 class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=20, unique=True)
+    record_template = models.FileField(
+        upload_to="templates/programme/",
+        null=True,
+        blank=True,
+        help_text="Common Word lab record template shared by all batches and subjects in this programme.",
+    )
+    template_uploaded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -34,10 +41,19 @@ class User(AbstractUser):
         STUDENT = "student", "Student"
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT)
+    designation = models.CharField(max_length=120, blank=True, help_text="Faculty designation (e.g. Associate Professor).")
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.SET_NULL, related_name="users")
     roll_no = models.CharField(max_length=40, blank=True)
     semester = models.PositiveSmallIntegerField(null=True, blank=True)
     batch = models.CharField(max_length=40, blank=True)
+
+    @property
+    def role_label(self):
+        if self.is_admin_role:
+            return "Admin"
+        if self.is_teacher:
+            return "Faculty"
+        return "Student"
 
     @property
     def is_admin_role(self):
@@ -62,6 +78,7 @@ class Subject(models.Model):
     semester = models.PositiveSmallIntegerField(default=1)
     academic_year = models.CharField(max_length=20, blank=True, help_text="e.g. 2026-27")
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="subjects")
+    batch_ref = models.ForeignKey(Batch, null=True, blank=True, on_delete=models.SET_NULL, related_name="subjects")
     teachers = models.ManyToManyField(User, related_name="teaching_subjects", blank=True,
                                       limit_choices_to={"role": User.Role.TEACHER})
     students = models.ManyToManyField(User, related_name="enrolled_subjects", blank=True,

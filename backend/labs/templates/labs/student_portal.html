@@ -1,0 +1,720 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LABORA Student</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --navy:#002c49; --navy-2:#0a3d5f; --navy-3:#154d73; --navy-deep:#001f34;
+  --slate:#D6DEE4; --slate-1:#e8edf1; --slate-2:#f3f6f8; --slate-3:#b9c6cf;
+  --ink-soft:#4a6479; --white:#fff; --ok:#1f6b4a; --ok-bg:#e3f1ea; --bad:#9b2c2c; --bad-bg:#f6e4e4;
+  --display:'Manrope','Segoe UI',system-ui,sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.4,0,.2,1);
+  --nav-top:max(10px,env(safe-area-inset-top,0px));
+  --nav-h:70px; --nav-clearance:28px;
+  --page-top-space:calc(var(--nav-top) + var(--nav-h) + var(--nav-clearance));
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+html{scroll-padding-top:calc(var(--nav-top) + 80px)}
+#root{display:flow-root}
+#root:has(>.bar)::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--nav-top);background:var(--slate-2);z-index:19;pointer-events:none}
+body{margin:0;background:var(--slate-2);color:var(--navy);font:400 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+svg{display:block}
+[hidden]{display:none!important}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.bar{border-radius:9999px;position:fixed;top:var(--nav-top);left:0;right:0;width:calc(100% - 24px);max-width:1320px;margin:0 auto;z-index:20;background:var(--white);border:1px solid var(--slate-3);box-shadow:0 8px 24px -8px #002c492b,0 2px 6px -2px #002c4914}
+.bar .wrap{display:flex;align-items:center;gap:18px;min-height:64px;max-width:none;margin:0;padding:6px 14px 6px 10px}
+.logo{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:var(--white);border:1.5px solid var(--slate-3);overflow:hidden;box-shadow:0 2px 8px -4px #002c4940}
+.logo img{display:block;width:90%;height:auto;max-height:90%;object-fit:contain}
+.nav{display:flex;align-items:center;gap:6px;margin-left:4px}
+.nav a{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:9999px;font:600 14px var(--display);color:var(--navy);transition:all .2s var(--ease)}
+.nav a .i{width:17px;height:17px}
+.nav a:hover{background:var(--slate-2)}
+.nav a[aria-current="page"]{background:var(--navy);color:var(--white);font-weight:700;box-shadow:0 4px 12px -4px #002c4966}
+.sp{flex:1}
+.me{display:flex;align-items:center;gap:10px;text-align:left}
+.av{width:38px;height:38px;border-radius:50%;background:#dbe4ec;color:var(--navy);display:grid;place-items:center;font:700 13px var(--display);flex:none;border:1.5px solid var(--slate-3)}
+.me b{display:block;font:700 13.5px/1.2 var(--display);color:var(--navy)}
+.me small{display:block;font-size:11.5px;color:var(--ink-soft);line-height:1.2}
+.so{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 18px;border-radius:9999px;border:1.5px solid var(--slate-3);background:var(--white);color:var(--navy);font:600 13.5px var(--display);transition:all .2s var(--ease)}
+.so:hover{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.canvas{position:relative;overflow:hidden;min-height:100vh;min-height:100dvh;background:linear-gradient(180deg,var(--slate-2),var(--slate-1) 55%,var(--slate));color:var(--navy)}
+.canvas::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#002c490a 1px,transparent 1px),linear-gradient(90deg,#002c490a 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 0,#000 10%,transparent 72%);pointer-events:none}
+.page{position:relative;padding-top:var(--page-top-space);padding-bottom:72px}
+.hello{margin-bottom:34px}
+.hello h1{font:800 clamp(26px,3.4vw,36px)/1.08 var(--display);letter-spacing:-.025em;color:var(--navy)}
+.intro{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:40px}
+.intro .hello{margin:0}
+.intro .sub{margin-top:8px;color:var(--ink-soft);font-size:15px;max-width:52ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.stu{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;background:var(--white);border:1.5px solid var(--slate-3);font:600 13px var(--display);color:var(--navy)}
+.stu small{font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.sechead{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.sechead h2{font:800 17px var(--display);letter-spacing:-.01em;color:var(--navy);white-space:nowrap}
+.sechead .ln{flex:1;height:1px;background:var(--slate-3)}
+.sechead span.cnt{font:600 13px var(--body);color:var(--ink-soft);white-space:nowrap}
+.crumb{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink-soft);margin-bottom:14px}
+.crumb a{font-weight:600;color:var(--navy)}.crumb a:hover{text-decoration:underline}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.sc{position:relative;display:flex;flex-direction:column;background:var(--white);border:1.5px solid var(--slate-3);border-radius:20px;padding:24px;min-height:290px;overflow:hidden;isolation:isolate;color:var(--navy);box-shadow:0 10px 24px -18px #002c4999;transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s var(--ease)}
+.sc.dark{background:linear-gradient(160deg,#0a3d5f 0%,#002c49 55%,#001f34 100%);border-color:#D6DEE433;color:var(--white);box-shadow:0 1px 0 #D6DEE41f inset,0 18px 34px -20px #000d}
+.sc.dark::before{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#D6DEE41a,transparent 70%);border:1px solid #D6DEE430;z-index:-1}
+.sc.dark .code{align-self:flex-start;display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:99px;background:var(--slate);color:var(--navy);font:700 12.5px var(--mono);letter-spacing:.06em}
+.sc.dark h3{font:800 22px/1.2 var(--display);letter-spacing:-.015em;margin-top:20px;text-wrap:balance;color:var(--white)}
+.sc.dark .roomsub{font-size:13.5px;color:var(--slate);margin-top:4px}
+.sc.dark .lab{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--slate-3);margin-top:18px}
+.sc.dark .fac{display:flex;align-items:center;gap:10px;margin-top:6px;font-weight:600;color:var(--white)}
+.fac .av{width:32px;height:32px;font-size:11.5px}
+.sc .gap{height:22px}
+.vp{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;height:48px;padding:0 6px 0 18px;border-radius:12px;background:#D6DEE41a;border:1.5px solid #D6DEE44d;color:var(--white);font:700 14.5px var(--display);transition:all .3s var(--ease)}
+.vp i{width:36px;height:36px;border-radius:9px;background:var(--slate);color:var(--navy);display:grid;place-items:center}
+@media (hover:hover){.sc.dark:hover{transform:translateY(-6px) scale(1.015)}}
+.sc.dark:hover{border-color:var(--slate);box-shadow:0 34px 50px -24px #000f}
+.sc.dark:hover .vp{background:var(--slate);color:var(--navy);border-color:var(--slate)}
+.sc.dark:hover .vp i{background:var(--navy);color:var(--white)}
+button.vp{width:100%;cursor:pointer;text-align:left}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1.5px solid var(--navy);background:var(--navy);color:var(--white);font:700 13.5px var(--display);transition:all .25s var(--ease)}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 18px -10px #002c49dd;background:var(--navy-2)}
+.btn.ghost{background:var(--white);color:var(--navy);border-color:var(--slate-3)}
+.btn.ghost:hover:not(:disabled){border-color:var(--navy);background:var(--slate-2);box-shadow:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn .i{width:16px;height:16px}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.ph .code{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:99px;background:var(--navy);color:#fff;font:700 12px var(--mono);margin-bottom:10px}
+.ph h1{font:800 clamp(26px,3.6vw,38px)/1.12 var(--display);letter-spacing:-.025em}
+.ph small{display:block;margin-top:6px;color:var(--ink-soft);font-size:14px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:24px;align-items:start}
+.sbar{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.sfield{position:relative;flex:1;min-width:200px}
+.sfield svg{position:absolute;left:14px;top:14px;color:var(--ink-soft)}
+.sin{width:100%;height:46px;padding:0 14px 0 42px;border-radius:12px;border:1.5px solid var(--slate-3);background:var(--white);font-size:15px;color:var(--navy)}
+.sin:focus{outline:0;border-color:var(--navy);box-shadow:0 0 0 4px #002c4920}
+.total{font:700 13.5px var(--display);color:var(--navy);background:var(--white);border:1.5px solid var(--slate-3);border-radius:99px;height:38px;padding:0 14px;display:inline-flex;align-items:center;white-space:nowrap}
+.plist{display:grid;gap:14px}
+.pc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;background:var(--white);border:1.5px solid var(--slate-3);border-radius:16px;padding:18px 20px;box-shadow:0 8px 20px -18px #002c4999;transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s var(--ease)}
+.pc:hover{transform:translateY(-3px);border-color:var(--navy);box-shadow:0 20px 30px -20px #002c49cc}
+.qn{min-width:52px;height:44px;padding:0 10px;border-radius:12px;background:var(--navy);color:var(--white);display:grid;place-items:center;font:800 15px var(--display)}
+.pc h3{font:700 17px/1.3 var(--display);color:var(--navy)}
+.pc p{color:var(--ink-soft);font-size:14px;margin-top:3px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;border:1.5px solid var(--slate-3);color:var(--ink-soft);background:var(--slate-2)}
+.tag.ok{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.tag.warn{background:var(--bad-bg);border-color:#d9b3b3;color:var(--bad)}
+.act{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font:700 14px var(--display);white-space:nowrap;transition:all .25s var(--ease)}
+.act.solve{background:var(--navy);color:var(--white);border:1.5px solid var(--navy)}
+.act.solve:hover{transform:translateY(-2px);background:var(--navy-2);box-shadow:0 12px 20px -12px #002c49}
+.act.solved{background:var(--slate);color:var(--navy);border:1.5px solid var(--slate-3)}
+.none{text-align:center;padding:40px 20px;background:var(--white);border:1.5px dashed var(--slate-3);border-radius:16px;color:var(--ink-soft)}
+.none b{display:block;color:var(--navy);font:700 16px var(--display);margin-bottom:4px}
+.fp{position:sticky;top:96px;background:var(--white);color:var(--navy);border:1.5px solid var(--slate-3);border-radius:18px;padding:20px;box-shadow:0 10px 24px -18px #002c4999}
+.fp h2{font:800 17px var(--display)}
+.fp h4{margin:20px 0 8px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
+.fp label{display:flex;align-items:center;gap:11px;padding:9px 6px;border-radius:9px;cursor:pointer;font-size:14.5px}
+.fp label:hover{background:var(--slate-2)}
+.fp input{position:absolute;opacity:0;width:1px;height:1px}
+.fp .bx{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--slate-3);background:var(--white);display:grid;place-items:center;color:transparent;flex:none}
+.fp .bx svg{width:12px;height:12px;stroke-width:3.2}
+.fp input:checked+.bx{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.fp label span:last-child{margin-left:auto;font-size:12.5px;color:var(--ink-soft)}
+.fp .clr{margin-top:18px;width:100%;height:42px;border-radius:10px;border:1.5px solid var(--slate-3);background:var(--white);color:var(--navy);font:700 13.5px var(--display)}
+.fp .clr:hover:not(:disabled){background:var(--navy);color:var(--white);border-color:var(--navy)}
+.fp .clr:disabled{opacity:.45;cursor:not-allowed}
+/* record modal */
+.ov{position:fixed;inset:0;z-index:60;background:#001f3499;display:grid;place-items:center;padding:20px;overflow:auto}
+.md{width:100%;max-width:1020px;background:var(--white);color:var(--navy);border-radius:22px;box-shadow:0 40px 80px -30px #001f34;border:1px solid var(--slate-3);margin:auto;display:flex;flex-direction:column;max-height:min(92vh,780px);overflow:hidden}
+.md.sm{max-width:520px}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 28px;border-bottom:1px solid var(--slate)}
+.mh h2{font:800 21px/1.2 var(--display)}
+.x{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--slate-3);background:var(--white);color:var(--navy);display:grid;place-items:center;flex:none}
+.pbody{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);min-height:0;flex:1}
+.pset{overflow:auto;padding:8px 28px 12px;border-right:1px solid var(--slate)}
+.ps{padding:18px 0;border-bottom:1px solid var(--slate)}.ps:last-child{border-bottom:0}
+.ps h3{font:700 15px var(--display);margin:0 0 4px}
+.ps .sub{font-size:13px;color:var(--ink-soft);margin:0 0 10px}
+.op{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:15px;cursor:pointer}
+.op input{width:18px;height:18px;accent-color:var(--navy);margin:0;flex:none}
+.pin{display:none;width:100%;height:44px;margin:4px 0 0;padding:0 12px;border-radius:10px;border:1.5px solid var(--slate-3);background:var(--white);font:500 14.5px var(--mono);color:var(--navy)}
+.pin.show{display:block}
+.perr{display:none;gap:7px;align-items:flex-start;margin-top:10px;font-size:13px;font-weight:600;color:var(--navy);background:var(--slate-2);border:1.5px solid var(--navy);border-radius:10px;padding:9px 11px}
+.perr.show{display:flex}.perr svg{width:16px;height:16px;margin-top:1px}
+.ps.off .op,.ps.off .pin{opacity:.45;pointer-events:none}
+.gnote{display:none;font-size:13px;color:var(--ink-soft);margin:8px 0 0}.ps.off .gnote{display:block}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;height:46px;border:1.5px solid var(--slate-3);border-radius:12px;font:700 14.5px var(--display);cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg label.on{background:var(--navy);border-color:var(--navy);color:var(--white)}
+.ppv{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--slate)}
+.pvh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:var(--slate-2);border-bottom:1px solid var(--slate-3);font:700 13px var(--display);flex-wrap:wrap}
+.pvs{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-wrap:wrap;gap:22px;align-content:flex-start;justify-content:center}
+.pcell{display:grid;gap:8px;justify-items:center}
+.pwrap{width:calc(794px*var(--pz));height:calc(1123px*var(--pz));box-shadow:0 10px 26px -12px #002c49cc;border-radius:2px;overflow:hidden;background:#fff}
+.pp{width:794px;height:1123px;transform:scale(var(--pz));transform-origin:0 0;background:#fff;color:#161b20;padding:54px 64px 42px;display:flex;flex-direction:column;font:400 14px/1.6 'Times New Roman',Georgia,serif}
+.pph{display:flex;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1.5px solid #161b20;padding-bottom:8px}
+.ppm{display:flex;justify-content:space-between;margin:18px 0 4px;font-size:14px}
+.ppt{text-align:center;font-size:19px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 14px}
+.pp h5{margin:16px 0 6px;font:700 12px 'Times New Roman',serif;letter-spacing:.12em;text-transform:uppercase}
+.pp p{margin:0}
+.pp pre{margin:0;font:400 12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;border:1px solid #9aa5ae;padding:10px 12px;background:#fafbfb}
+.pp pre.o{border-style:dashed;background:#fff}
+.ppf{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:12px;padding-top:20px}
+.ppf .sig{border-top:1px solid #161b20;padding-top:3px;min-width:170px;text-align:center}
+.pn{font-size:12px;font-weight:600;color:var(--navy)}
+.pvempty{margin:auto;text-align:center;color:var(--ink-soft);padding:30px;max-width:300px}
+.mf{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 28px;border-top:1px solid var(--slate);background:var(--slate-2);flex-wrap:wrap}
+.mf .acts2{display:flex;gap:10px;margin-left:auto}
+.mb{padding:22px 28px 8px}.okmark{width:54px;height:54px;border-radius:50%;background:var(--navy);color:var(--white);display:grid;place-items:center;margin-bottom:14px}
+.enr{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:99px;background:var(--navy);color:var(--white);font:700 12.5px var(--display)}
+.file{border:1.5px solid var(--slate-3);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:13.5px}
+/* editor */
+.ed{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--navy-deep);color:var(--slate)}
+.edtop{display:flex;align-items:center;gap:10px;padding:8px 16px;min-height:54px;background:var(--navy);border-bottom:1px solid #ffffff1f;flex-wrap:wrap}
+.edtop .back{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;border:1px solid #ffffff3a;color:var(--white);font-weight:600;font-size:13.5px;background:transparent}
+.edtop .back:hover{background:#ffffff1f}
+.edtop h1{font:700 15px var(--display);color:var(--white)}
+.edtop small{display:block;color:var(--slate-3);font-size:12px}
+.edtop .btn{background:var(--slate);color:var(--navy);border-color:var(--slate);height:38px}
+.edtop .btn:hover:not(:disabled){background:var(--white);box-shadow:none}
+.edtop .btn.ghost{background:transparent;color:var(--white);border-color:#ffffff3a}
+.edtop .btn.ghost:hover:not(:disabled){background:#ffffff1f}
+.edtop .btn.subbtn{background:#1f6b4a;border-color:#1f6b4a;color:#fff}
+.edbody{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
+.brief{background:var(--navy-deep);border-right:1px solid #ffffff1a;overflow:auto;padding:18px;display:grid;gap:14px;align-content:start}
+.brief h4{margin:0 0 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate-3)}
+.brief p,.brief li{font-size:13.5px;color:#d3dde5}.brief ul{margin:0;padding-left:18px}
+.brief pre{margin:0;background:#00263f;border:1px solid #ffffff1f;border-radius:8px;padding:10px;font:400 12.5px/1.6 var(--mono);color:var(--slate);overflow:auto}
+.fbbox{background:#3a1920;border:1px solid #9b2c2c;color:#ffd8d8;border-radius:10px;padding:10px 12px;font-size:13px}
+.work{display:grid;grid-template-rows:minmax(0,1.4fr) minmax(170px,1fr);min-width:0;min-height:0}
+.code-area{display:flex;flex-direction:column;min-height:0;background:#00263f}
+.tabbar{height:38px;display:flex;align-items:center;background:#001d31;font:500 12.5px var(--mono);color:var(--slate-3)}
+.tabbar span{height:100%;display:flex;align-items:center;padding:0 16px;background:#00263f;color:var(--white);border-top:2px solid var(--slate)}
+.tabbar em{margin-left:auto;font-style:normal;padding-right:14px;font-size:12px}
+#code{flex:1;width:100%;border:0;resize:none;background:#00263f;color:var(--slate-2);font:400 14px/1.7 var(--mono);padding:14px 18px;tab-size:4;outline:0}
+.outp{display:flex;flex-direction:column;min-height:0;background:var(--white);color:var(--navy);border-top:4px solid var(--slate)}
+.outh{display:flex;align-items:center;gap:12px;height:42px;padding:0 16px;background:var(--slate-2);border-bottom:1px solid var(--slate-3);font:700 13px var(--display)}
+.outh .st{margin-left:auto;font-weight:600;font-size:12.5px;color:var(--ink-soft)}
+.outb{flex:1;overflow:auto;padding:12px 18px}
+.outb pre{margin:0;font:400 13.5px/1.65 var(--mono);white-space:pre-wrap}
+.stdinbox{display:flex;gap:10px;align-items:center;padding:8px 16px;background:#eef3f7;border-bottom:1px solid var(--slate-3);font-size:12.5px}
+.stdinbox textarea{flex:1;height:36px;padding:6px 10px;border-radius:8px;border:1px solid var(--slate-3);font:12.5px var(--mono);resize:vertical;background:#fff;color:var(--navy)}
+.tgres{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tgbadge{padding:4px 10px;border-radius:8px;font:600 12px var(--display);border:1px solid var(--slate-3)}
+.tgbadge.pass{background:var(--ok-bg);color:var(--ok);border-color:#98cfb4}
+.tgbadge.fail{background:var(--bad-bg);color:var(--bad);border-color:#dfb0b0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--navy);color:var(--white);padding:12px 18px;border-radius:12px;font-size:14px;z-index:70;box-shadow:0 14px 30px -10px #002c49}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--slate-3);border-top-color:var(--navy);animation:sp .7s linear infinite;display:inline-block}
+.lgspin2{width:16px;height:16px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.lay{grid-template-columns:1fr}.fp{position:static;order:2}}
+@media (max-width:860px){.pbody{grid-template-columns:1fr}.pset{border-right:0;border-bottom:1px solid var(--slate)}}
+@media (max-width:760px){
+  :root{--nav-h:112px;--nav-clearance:20px}
+  .bar{border-radius:24px}.bar .wrap{flex-wrap:wrap;gap:6px 12px;min-height:0;padding:8px 14px}.logo{width:42px;height:42px}
+  .nav{order:3;width:100%;border-top:1px solid var(--slate);margin:0;padding-top:6px}.nav a{flex:1;justify-content:center;padding:0 8px;height:38px}
+  .me div{display:none}.edbody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.brief{max-height:180px;border-right:0;border-bottom:1px solid #ffffff1a}
+}
+@media (max-width:620px){.cards{grid-template-columns:1fr}.pc{grid-template-columns:auto minmax(0,1fr)}.pc .act{grid-column:1/-1;width:100%}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="modal"></div>
+
+<script src="{% static 'labs/api.js' %}"></script>
+<script>
+(function(){
+  var LOGO = "{% static 'labs/logo.png' %}";
+  var esc = LaboraAPI.esc, ini = LaboraAPI.initials;
+  function $(s){ return document.querySelector(s); }
+  function toast(m){ var t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(function(){t.hidden=true},3000); }
+
+  var DB = {
+    me: null,
+    rooms: [],
+    practicalsByRoom: {},
+    recordsData: null
+  };
+  var SF = { q:'', ap:{y:false,n:false}, co:{s:false,u:false} };
+  var ED = { ws: null, roomId: null, pracId: null, internalCopy: '', sessionId: 's-'+Math.random().toString(36).slice(2,10), cleanup: null };
+  var MD = null;
+
+  var ARR = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var BACK = '<svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
+  var TICK = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+
+  function route(){ var h=(location.hash||'#dashboard').slice(1).split('/'); return {v:h[0],a:h[1],b:h[2]}; }
+  function roomOf(id){ return DB.rooms.filter(function(r){ return String(r.id)===String(id); })[0]; }
+
+  function loadRooms(){
+    return LaboraAPI.get('/api/classrooms/').then(function(list){
+      DB.rooms = list || [];
+      render();
+    });
+  }
+  function loadPracticals(rid){
+    return LaboraAPI.get('/api/practicals/?classroom='+rid).then(function(list){
+      DB.practicalsByRoom[rid] = list || [];
+      render();
+    });
+  }
+  function loadRecords(){
+    return LaboraAPI.get('/api/records/').then(function(data){
+      DB.recordsData = data;
+      render();
+    });
+  }
+
+  function shell(active, inner){
+    var iconDash='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>';
+    var iconRec='<svg class="i" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>';
+    var nm = DB.me ? DB.me.full_name : 'Student';
+    var reg = DB.me ? (DB.me.roll_no || DB.me.username) : '';
+    return '<header class="bar"><div class="wrap"><a class="logo" href="#dashboard" aria-label="LABORA home"><img src="'+LOGO+'" alt="LABORA"></a>'+
+      '<nav class="nav" aria-label="Student navigation">'+
+      '<a href="#dashboard"'+(active==='dashboard'?' aria-current="page"':'')+'>'+iconDash+'<span>My Practicals</span></a>'+
+      '<a href="#record"'+(active==='record'?' aria-current="page"':'')+'>'+iconRec+'<span>Lab Record</span></a>'+
+      '</nav><span class="sp"></span>'+
+      '<div class="me"><span class="av" aria-hidden="true">'+ini(nm)+'</span><div><b>'+esc(nm)+'</b><small>'+esc(reg)+'</small></div></div>'+
+      '<button class="so" id="so" aria-label="Log out">Log out</button></div></header>'+
+      '<main class="canvas"><div class="wrap page">'+inner+'</div></main>';
+  }
+
+  function classroomCard(r, kind){
+    var open = kind === 'dash';
+    var fac = (r.faculty_names && r.faculty_names.length) ? r.faculty_names.join(', ') : 'Faculty';
+    var tag = open ? 'a' : 'article';
+    var attr = open ? ' href="#subject/'+r.id+'"' : '';
+    var label = open ? 'View Practicals' : 'Download Lab Record';
+    var ico = open ? ARR : '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>';
+    var btn = open ? '<span class="vp">'+label+'<i>'+ico+'</i></span>' : '<button class="vp" data-open="'+r.id+'">'+label+'<i>'+ico+'</i></button>';
+    return '<'+tag+' class="sc dark"'+attr+'><span class="code">'+esc(r.course_code)+'</span><h3>'+esc(r.subject_name)+'</h3><div class="roomsub">'+esc(r.name)+'</div>'+
+      '<div class="lab">Faculty</div><div class="fac"><span class="av" aria-hidden="true">'+ini(fac)+'</span>'+esc(fac)+'</div><div class="gap"></div>'+btn+'</'+tag+'>';
+  }
+
+  function vDash(){
+    var first = DB.me ? (DB.me.full_name || 'Student').split(' ')[0] : 'Student';
+    var prog = DB.me ? ((DB.me.department_code||'Programme') + (DB.me.batch?' · '+DB.me.batch:'')) : '';
+    var reg = DB.me ? (DB.me.roll_no || DB.me.username) : '';
+    var n = DB.rooms.length;
+    var cards = n ? '<section class="cards" aria-label="Assigned classrooms">'+DB.rooms.map(function(r){ return classroomCard(r,'dash'); }).join('')+'</section>'
+      : '<div class="none"><b>No classrooms assigned yet</b>Ask your faculty to add you to a classroom. Once assigned, it will appear here automatically.</div>';
+    return '<div class="intro"><div><section class="hello"><h1>Hi, '+esc(first)+'!</h1></section><p class="sub">Choose an assigned classroom to open its published practicals, write and run code, and track faculty approval.</p></div>'+
+      '<div class="chips"><span class="stu"><small>Programme</small>'+esc(prog)+'</span><span class="stu"><small>Reg. No.</small>'+esc(reg)+'</span></div></div>'+
+      '<div class="sechead"><h2>Your assigned classrooms</h2><span class="ln"></span><span class="cnt">'+n+' classroom'+(n===1?'':'s')+'</span></div>'+cards;
+  }
+
+  function items(list){
+    return (list || []).map(function(p){
+      var solved = p.my_status === 'submitted' || p.my_status === 'approved';
+      var appr = p.my_status === 'approved';
+      return { p: p, solved: solved, appr: appr };
+    });
+  }
+  function filtered(list){
+    var q = SF.q.trim().toLowerCase();
+    return items(list).filter(function(x){
+      var p = x.p;
+      if(q && ('q'+p.experiment_no+' exp '+p.experiment_no+' '+p.title).toLowerCase().indexOf(q) < 0) return false;
+      var ap = SF.ap, co = SF.co;
+      if((ap.y||ap.n) && !((ap.y&&x.appr)||(ap.n&&!x.appr))) return false;
+      if((co.s||co.u) && !((co.s&&x.solved)||(co.u&&!x.solved))) return false;
+      return true;
+    });
+  }
+  function plist(rid, list){
+    var l = filtered(list);
+    if(!l.length) return '<div class="none"><b>No practicals found</b>Try a different search or clear filters, or check back after your faculty publishes practicals.</div>';
+    return l.map(function(x){
+      var p = x.p;
+      var tags = '';
+      if(p.my_status==='approved') tags = '<div class="tags"><span class="tag ok">Approved by teacher</span></div>';
+      else if(p.my_status==='submitted') tags = '<div class="tags"><span class="tag">Awaiting approval</span></div>';
+      else if(p.my_status==='correction') tags = '<div class="tags"><span class="tag warn">Changes requested</span>'+(p.teacher_note?'<span class="tag">'+esc(p.teacher_note)+'</span>':'')+'</div>';
+      else if(p.my_status==='in_progress') tags = '<div class="tags"><span class="tag">In progress</span></div>';
+      var act = x.solved
+        ? '<a class="act solved" href="#editor/'+rid+'/'+p.id+'">Solved '+TICK+'</a>'
+        : '<a class="act solve" href="#editor/'+rid+'/'+p.id+'">'+(p.my_status==='correction'?'Revise &amp; Resubmit ':'Solve Practical ')+ARR+'</a>';
+      return '<article class="pc"><span class="qn">Exp '+p.experiment_no+'</span><div><h3>'+esc(p.title)+'</h3><p>'+esc(p.aim || p.language_label)+'</p>'+tags+'</div>'+act+'</article>';
+    }).join('');
+  }
+  function fpanel(list){
+    var all=items(list), n=function(f){return all.filter(f).length};
+    function cb(g,k,label,c){return '<label><input type="checkbox" data-f="'+g+'.'+k+'"'+(SF[g][k]?' checked':'')+'><span class="bx">'+TICK+'</span><span>'+label+'</span><span>'+c+'</span></label>';}
+    var any=SF.ap.y||SF.ap.n||SF.co.s||SF.co.u;
+    return '<h2>Filters</h2><h4>Teacher approval status</h4>'+cb('ap','y','Approved',n(function(x){return x.appr}))+cb('ap','n','Not Approved',n(function(x){return !x.appr}))+
+      '<h4>Practical completion status</h4>'+cb('co','s','Solved',n(function(x){return x.solved}))+cb('co','u','Unsolved',n(function(x){return !x.solved}))+
+      '<button class="clr" id="clr"'+(any?'':' disabled')+'>Clear All Filters</button>';
+  }
+
+  function vSubject(rid){
+    var r = roomOf(rid);
+    if(!r) return vDash();
+    if(!DB.practicalsByRoom[rid]) loadPracticals(rid);
+    var list = DB.practicalsByRoom[rid] || [];
+    var fac = (r.faculty_names && r.faculty_names.length) ? r.faculty_names.join(', ') : 'Faculty';
+    var l = filtered(list).length, tot = list.length;
+    var totTxt = l===tot ? tot+' practical'+(tot===1?'':'s') : l+' of '+tot+' practicals';
+    return '<nav class="crumb"><a href="#dashboard">My Practicals</a><span aria-hidden="true">/</span><span>'+esc(r.name)+'</span></nav>'+
+      '<div class="ph"><div><span class="code">'+esc(r.course_code)+'</span><h1>'+esc(r.subject_name)+'</h1><small>'+esc(r.name)+' · '+esc(fac)+'</small></div></div>'+
+      '<div class="lay"><section aria-label="Practicals"><div class="sbar"><div class="sfield"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="sin" id="sq" type="search" placeholder="Search Practicals" value="'+esc(SF.q)+'"></div><span class="total" id="total">'+totTxt+'</span></div>'+
+      '<div class="plist" id="plist">'+plist(rid, list)+'</div></section><aside class="fp" id="fp">'+fpanel(list)+'</aside></div>';
+  }
+  function refreshSubject(){
+    var rt = route(), list = DB.practicalsByRoom[rt.a] || [];
+    if(rt.v!=='subject') return;
+    $('#plist').innerHTML = plist(rt.a, list);
+    var l=filtered(list).length, tot=list.length;
+    $('#total').textContent = l===tot ? tot+' practical'+(tot===1?'':'s') : l+' of '+tot+' practicals';
+    $('#fp').innerHTML = fpanel(list);
+  }
+
+  /* ---- Lab Record Page & Modal (Approved-only, Live Preview, PDF Page Selection & DOCX) ---- */
+  function vRecord(){
+    if(!DB.recordsData) loadRecords();
+    var rooms = (DB.recordsData && DB.recordsData.classrooms) || [];
+    var cards = rooms.length ? '<section class="cards">'+rooms.map(function(item){
+      var r = item.classroom;
+      var fac = (r.faculty_names && r.faculty_names.length) ? r.faculty_names.join(', ') : 'Faculty';
+      return '<article class="sc dark"><span class="code">'+esc(r.course_code)+'</span><h3>'+esc(r.subject_name)+'</h3><div class="roomsub">'+item.approved.length+' of '+item.total+' approved</div>'+
+        '<div class="lab">Faculty</div><div class="fac"><span class="av">'+ini(fac)+'</span>'+esc(fac)+'</div><div class="gap"></div>'+
+        '<button class="vp" data-open="'+r.id+'">Download Lab Record<i><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg></i></button></article>';
+    }).join('')+'</section>' : '<div class="none"><b>No lab records available</b>Join a classroom and get practicals approved by your faculty to generate your lab record.</div>';
+    return '<section class="hello"><h1>Lab Record</h1><p style="color:var(--ink-soft);margin-top:6px">Only faculty-approved practicals are included in your downloadable PDF or Word lab record.</p></section>'+cards;
+  }
+
+  function paginateEntry(e){
+    var code=(e.code||'').replace(/\n$/,'').split('\n'), out=(e.output||'').split('\n'), outN=out.length+3, pages=[], i=0, first=true;
+    while(true){ var cap=first?18:36, chunk=code.slice(i,i+cap); i+=chunk.length; pages.push({e:e,lines:chunk,first:first,out:false}); first=false; if(i>=code.length) break; }
+    var last=pages[pages.length-1], lc=pages.length===1?18:36;
+    if(last.lines.length+outN>lc) pages.push({e:e,lines:[],first:false,out:true}); else last.out=true;
+    return pages;
+  }
+  function parseSpec(text, what, check){
+    var t=text.trim(); if(!t) return {err:'Enter '+what+', for example 1-3 or 2,4,6-8.'};
+    var seen={}, toks=t.split(',');
+    for(var k=0;k<toks.length;k++){
+      var tk=toks[k].trim(); if(!tk) return {err:'Remove the extra comma.'};
+      var m=/^(\d+)(?:\s*-\s*(\d+))?$/.exec(tk);
+      if(!m) return {err:'"'+tk+'" is not valid. Use numbers like 1-3 or 2,4,6-8.'};
+      var a=+m[1], b=m[2]?+m[2]:a;
+      if(b<a) return {err:'The range '+tk+' runs backwards.'};
+      if(a<1) return {err:'Numbers start from 1.'};
+      for(var n=a;n<=b;n++){ var e=check(n); if(e) return {err:e}; seen[n]=1; }
+    }
+    return {nums:Object.keys(seen).map(Number).sort(function(x,y){return x-y})};
+  }
+  function computeMD(){
+    var ap = MD.entries || [], r={ap:ap, ok:true, progs:[], sel:[], docx:MD.fmt==='docx'}, nums=ap.map(function(x){return x.experiment_no});
+    if(!ap.length){ r.ok=false; r.errP='No approved programs for this classroom yet.'; return r; }
+    if(MD.pmode==='all') r.progs=ap;
+    else {
+      var q=parseSpec(MD.ptext,'experiment numbers',function(n){
+        return nums.indexOf(n)>-1 ? '' : 'Exp '+n+' is not approved yet, so it cannot be printed.';
+      });
+      if(q.err){ r.errP=q.err; r.ok=false; return r; }
+      r.progs=ap.filter(function(x){ return q.nums.indexOf(x.experiment_no)>-1; });
+    }
+    var doc=[]; r.progs.forEach(function(e){ paginateEntry(e).forEach(function(pg){ doc.push(pg); }); });
+    r.doc=doc; r.total=doc.length;
+    if(MD.gmode==='all' || r.docx) r.sel=doc.map(function(_,i){return i+1;});
+    else {
+      var g=parseSpec(MD.gtext,'a page range',function(n){ return n>r.total ? 'Page '+n+' is out of range (max '+r.total+').' : ''; });
+      if(g.err){ r.errG=g.err; r.ok=false; return r; }
+      r.sel=g.nums;
+    }
+    return r;
+  }
+  function pageEl(pg, n){
+    var e=pg.e, rm=MD.classroom, st=MD.student;
+    var h='<div class="pph"><span>'+esc(rm.course_code)+' · '+esc(rm.subject_name)+'</span><span>'+esc(st.name)+' · '+esc(st.roll_no)+'</span></div>';
+    if(pg.first) h+='<div class="ppm"><span><b>Exp. No.:</b> '+e.experiment_no+'</span><span><b>Date:</b> '+esc(e.date)+'</span></div><div class="ppt">'+esc(e.title)+'</div><h5>Aim</h5><p>'+esc(e.aim)+'</p>';
+    else h+='<div class="ppm"><span><b>Exp. No.:</b> '+e.experiment_no+' (continued)</span><span>'+esc(e.title)+'</span></div>';
+    if(pg.lines.length) h+='<h5>Program'+(pg.first?'':' (continued)')+'</h5><pre>'+esc(pg.lines.join('\n'))+'</pre>';
+    if(pg.out) h+='<h5>Output</h5><pre class="o">'+esc(e.output)+'</pre>';
+    h+='<div class="ppf"><span>Page '+n+'</span>'+(pg.out?'<span class="sig">Staff signature</span>':'<span></span>')+'</div>';
+    return '<div class="pcell"><div class="pwrap"><div class="pp">'+h+'</div></div><span class="pn">Page '+n+'</span></div>';
+  }
+  function errBox(id, msg){ var b=$('#'+id); if(!b) return; b.className='perr'+(msg?' show':''); b.querySelector('span').textContent=msg||''; }
+  function liveMD(){
+    var r=computeMD(), docx=MD.fmt==='docx';
+    errBox('eP', r.errP); errBox('eG', r.errG);
+    $('#gsec').classList.toggle('off', docx);
+    $('#ptext').disabled=MD.pmode==='all'; $('#gtext').disabled=docx||MD.gmode==='all';
+    $('#ptext').classList.toggle('show', MD.pmode==='custom'); $('#gtext').classList.toggle('show', !docx&&MD.gmode==='custom');
+    document.querySelectorAll('.seg label').forEach(function(l){ l.classList.toggle('on', l.querySelector('input').checked); });
+    $('#pvc').textContent = !r.ok ? 'Preview unavailable' : (docx ? 'Layout preview · Word sets its own pages' : 'Printing '+r.sel.length+' of '+r.total+' page'+(r.total===1?'':'s'));
+    $('#pvs').innerHTML = r.ok&&r.sel.length ? r.sel.map(function(n){return pageEl(r.doc[n-1],n);}).join('') : '<div class="pvempty"><b>Nothing to preview</b>Fix settings on the left.</div>';
+    $('#mgo').disabled = !r.ok || MD.stage!=='form';
+    $('#mgo').innerHTML = MD.stage==='busy' ? '<span class="lgspin2"></span>Preparing…' : 'Download '+(docx?'Word':'PDF');
+    $('#mnote').textContent = r.ok ? r.progs.length+' approved program'+(r.progs.length===1?'':'s')+' · '+(docx?'Word (.docx)':'PDF') : 'Fix highlighted setting';
+  }
+  function openRecordModal(rid){
+    LaboraAPI.get('/api/records/classroom/'+rid+'/preview/').then(function(data){
+      if(!data.approved || !data.approved.length){ toast('No faculty-approved practicals yet for this classroom'); return; }
+      MD = { rid:rid, classroom:data.classroom, student:data.student, entries:data.approved, pmode:'all', ptext:'', gmode:'all', gtext:'', fmt:'pdf', stage:'form' };
+      drawRecordModal();
+    }).catch(function(err){ toast(err.message); });
+  }
+  function drawRecordModal(){
+    var m=$('#modal'); if(!MD){ m.innerHTML=''; document.body.style.overflow=''; return; }
+    var x='<button class="x" data-mclose aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    var head='<div class="mh"><h2 id="mt">Download Lab Record</h2>'+x+'</div>';
+    if(MD.stage==='done'){
+      m.innerHTML='<div class="ov" id="ov"><div class="md sm">'+head+'<div class="mb"><span class="okmark">'+TICK+'</span><b style="font:800 18px var(--display)">Your lab record is ready</b><div class="file"><b>'+esc(MD.file.name)+'</b><small>'+Math.max(1,Math.round(MD.file.size/1024))+' KB</small></div></div><div class="mf"><span></span><div class="acts2"><button class="btn ghost" data-msave>Save again</button><button class="btn" data-mclose>Done</button></div></div></div></div>';
+      return;
+    }
+    var P=MD.pmode==='all', G=MD.gmode==='all', F=MD.fmt;
+    var err='<div class="perr" id="ID"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span></span></div>';
+    m.innerHTML='<div class="ov" id="ov"><div class="md">'+head+'<div class="pbody"><div class="pset">'+
+      '<section class="ps"><h3>Classroom</h3><p class="subj"><b>'+esc(MD.classroom.subject_name)+'</b> · '+esc(MD.classroom.course_code)+'</p></section>'+
+      '<section class="ps"><h3>Programs</h3><p class="sub">Approved experiments: '+MD.entries.map(function(e){return 'Exp '+e.experiment_no;}).join(', ')+'</p>'+
+      '<label class="op"><input type="radio" name="pmode" value="all"'+(P?' checked':'')+'>All approved programs</label>'+
+      '<label class="op"><input type="radio" name="pmode" value="custom"'+(P?'':' checked')+'>Custom</label>'+
+      '<input class="pin" id="ptext" data-pf="ptext" placeholder="Exp numbers, e.g. 1-2, 4" value="'+esc(MD.ptext)+'">'+err.replace('ID','eP')+'</section>'+
+      '<section class="ps" id="gsec"><h3>Pages</h3>'+
+      '<label class="op"><input type="radio" name="gmode" value="all"'+(G?' checked':'')+'>All pages</label>'+
+      '<label class="op"><input type="radio" name="gmode" value="custom"'+(G?'':' checked')+'>Custom range</label>'+
+      '<input class="pin" id="gtext" data-pf="gtext" placeholder="e.g. 1-3, 5" value="'+esc(MD.gtext)+'">'+err.replace('ID','eG')+'<p class="gnote">Page ranges apply to PDF only.</p></section>'+
+      '<section class="ps"><h3>Format</h3><div class="seg"><label><input type="radio" name="fmt" value="pdf"'+(F==='pdf'?' checked':'')+'>PDF</label><label><input type="radio" name="fmt" value="docx"'+(F==='docx'?' checked':'')+'>Word (.docx)</label></div></section>'+
+      '</div><div class="ppv"><div class="pvh"><span>Preview</span><span id="pvc"></span></div><div class="pvs" id="pvs" style="--pz:.46"></div></div></div>'+
+      '<div class="mf"><span id="mnote"></span><div class="acts2"><button class="btn ghost" data-mclose>Cancel</button><button class="btn" id="mgo">Download PDF</button></div></div></div></div>';
+    document.body.style.overflow='hidden';
+    liveMD();
+  }
+  function generateRecord(){
+    var r=computeMD(); if(!r.ok) return;
+    MD.stage='busy'; liveMD();
+    var q='?format='+MD.fmt;
+    if(MD.pmode==='custom' && MD.ptext.trim()) q+='&experiments='+encodeURIComponent(MD.ptext.trim());
+    if(MD.fmt==='pdf' && MD.gmode==='custom' && MD.gtext.trim()) q+='&pages='+encodeURIComponent(MD.gtext.trim());
+    LaboraAPI.download('/api/records/classroom/'+MD.rid+'/'+q, 'LabRecord.'+MD.fmt).then(function(fileObj){
+      MD.file=fileObj; MD.stage='done'; drawRecordModal(); LaboraAPI.triggerSave(fileObj);
+    }).catch(function(err){
+      MD.stage='form'; liveMD(); toast(err.message);
+    });
+  }
+
+  /* ---- Workspace / Editor View ---- */
+  function mdRich(s){
+    var h=esc(s||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>');
+    return '<p>'+h.replace(/\n/g,'<br>')+'</p>';
+  }
+  function vEditor(rid, pid){
+    if(!ED.ws || String(ED.pracId)!==String(pid)){
+      ED.roomId = rid; ED.pracId = pid; ED.ws = null;
+      LaboraAPI.get('/api/workspace/'+pid+'/').then(function(ws){
+        ED.ws = ws; render();
+      }).catch(function(err){ toast(err.message); location.hash='#subject/'+rid; });
+      return '<div class="ed"><div class="edtop"><a class="back" href="#subject/'+rid+'">'+BACK+'Practicals</a><div><h1>Loading workspace…</h1></div></div></div>';
+    }
+    var p = ED.ws.practical, sub = ED.ws.submission, last = ED.ws.last_execution;
+    var fname = ({python:'main.py',java:'Main.java',c:'main.c',cpp:'main.cpp',javascript:'main.js'})[p.language] || 'main.txt';
+    var locked = sub.locked;
+    var outHtml = '<p class="empty">Press Run to execute your program via the LABORA execution engine.</p>';
+    if(last){
+      var combined = (last.compile_output||'') + (last.stderr ? (last.compile_output?'\n':'')+last.stderr : '') + (last.stdout ? ((last.compile_output||last.stderr)?'\n':'')+last.stdout : '');
+      outHtml = '<pre>' + esc(combined || '(no output)') + '</pre>';
+    }
+    var testsHtml = '';
+    if(sub.test_results && sub.test_results.length){
+      testsHtml = '<div class="tgres">'+sub.test_results.map(function(tc, i){
+        return '<span class="tgbadge '+(tc.passed?'pass':'fail')+'">'+(tc.is_hidden?'Hidden ':'')+'Test '+(i+1)+': '+(tc.passed?'Passed':esc(tc.status))+'</span>';
+      }).join('')+'</div>';
+    }
+    var visSamples = (p.visible_tests||[]).map(function(t,i){
+      return '<div><h4>Sample Test '+(i+1)+'</h4><pre>Input:\n'+esc(t.input_data||'(empty)')+'\n\nExpected:\n'+esc(t.expected_output)+'</pre></div>';
+    }).join('');
+    return '<div class="ed"><div class="edtop"><a class="back" href="#subject/'+rid+'">'+BACK+'Practicals</a><div><h1>Exp '+p.experiment_no+' · '+esc(p.title)+'</h1><small>'+esc(p.subject_code)+' · '+esc(p.subject_name)+' · '+esc(sub.status.replace('_',' '))+'</small></div><span class="sp"></span>'+
+      (!locked ? '<button class="btn ghost" id="rst">Reset</button><button class="btn ghost" id="sav">Save</button><button class="btn" id="run">Run</button>'+((p.visible_tests&&p.visible_tests.length)?'<button class="btn" id="runt">Run Tests</button>':'')+'<button class="btn subbtn" id="subbtn">Submit</button>' : '<span class="tag ok" style="padding:0 12px;height:32px">'+(sub.status==='approved'?'Approved &amp; Locked':'Submitted &amp; Locked')+'</span>')+
+      '</div><div class="edbody"><aside class="brief">'+
+      (sub.status==='correction' && sub.teacher_note ? '<div class="fbbox"><b>Changes requested by faculty:</b><br>'+esc(sub.teacher_note)+'</div>' : '')+
+      (p.aim ? '<div><h4>Aim</h4><p>'+esc(p.aim)+'</p></div>' : '')+
+      (p.question ? '<div><h4>Problem Statement</h4>'+mdRich(p.question)+'</div>' : '')+
+      (p.constraints ? '<div><h4>Constraints</h4>'+mdRich(p.constraints)+'</div>' : '')+
+      (p.sample_input || p.sample_output ? '<div><h4>Sample I/O</h4><pre>Input:\n'+esc(p.sample_input||'')+'\n\nOutput:\n'+esc(p.sample_output||'')+'</pre></div>' : '')+
+      visSamples +
+      (p.hidden_test_count ? '<p style="font-size:12.5px;color:#b9c6cf">'+p.hidden_test_count+' hidden test case(s) will be evaluated on submission.</p>' : '')+
+      (p.expected_structure ? '<div><h4>Expected Structure</h4>'+mdRich(p.expected_structure)+'</div>' : '')+
+      (p.submission_instructions ? '<div><h4>Submission Instructions</h4>'+mdRich(p.submission_instructions)+'</div>' : '')+
+      '</aside><div class="work"><div class="code-area"><div class="tabbar"><span>'+fname+'</span><em>'+esc(p.language_label || p.language)+(p.restricted?' · Restricted Mode':'')+'</em></div>'+
+      '<textarea id="code" spellcheck="false" '+(locked?'readonly':'')+' aria-label="Code editor">'+esc(sub.code || p.starter_code || '')+'</textarea></div>'+
+      '<div class="outp"><div class="outh">Execution Output<span class="st" id="st">'+(last?esc(last.status):'')+'</span></div>'+
+      (!locked ? '<div class="stdinbox"><label for="stdin"><b>Input (stdin):</b></label><textarea id="stdin" placeholder="Optional standard input...">'+(esc(p.sample_input||''))+'</textarea></div>' : '')+
+      '<div class="outb" id="outb">'+outHtml+testsHtml+'</div></div></div></div></div>';
+  }
+
+  function sendActivity(pid, ev){
+    LaboraAPI.post('/api/workspace/'+pid+'/events/', { events: [ev] }).catch(function(){});
+  }
+
+  function bindEditor(){
+    if(ED.cleanup){ ED.cleanup(); ED.cleanup = null; }
+    if(!ED.ws) return;
+    var p = ED.ws.practical, sub = ED.ws.submission, pid = p.id, ta = $('#code');
+    if(!ta) return;
+
+    var onCopy = function(){ try{ ED.internalCopy = ta.value.slice(ta.selectionStart, ta.selectionEnd); }catch(_){} sendActivity(pid, { kind:'copy', t:Date.now() }); };
+    var onCut = function(){ try{ ED.internalCopy = ta.value.slice(ta.selectionStart, ta.selectionEnd); }catch(_){} sendActivity(pid, { kind:'cut', t:Date.now() }); };
+    var onPaste = function(ev){
+      if(!p.restricted) return;
+      var txt = '';
+      try{ txt = (ev.clipboardData && ev.clipboardData.getData('text')) || ''; }catch(_){}
+      var isInternal = txt && ED.internalCopy && txt === ED.internalCopy;
+      if(!isInternal){
+        ev.preventDefault();
+        toast('External paste is disabled in LABORA workspace.');
+        sendActivity(pid, { kind:'paste', blocked:true, origin:'external_or_unknown', t:Date.now() });
+      } else {
+        sendActivity(pid, { kind:'paste', blocked:false, origin:'workspace', t:Date.now() });
+      }
+    };
+    var onDrop = function(ev){
+      if(p.restricted){ ev.preventDefault(); sendActivity(pid, { kind:'drop_blocked', blocked:true, t:Date.now() }); }
+    };
+    var onCtx = function(ev){
+      if(p.restricted){ ev.preventDefault(); sendActivity(pid, { kind:'context_menu', blocked:true, t:Date.now() }); }
+    };
+    var onBlur = function(){ sendActivity(pid, { kind:'focus_lost', t:Date.now() }); };
+    var onKey = function(ev){
+      if(ev.key==='Tab' && !sub.locked){ ev.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); }
+      var k=(ev.key||'').toLowerCase();
+      if(p.restricted && (k==='f12'||(ev.ctrlKey&&ev.shiftKey&&(k==='i'||k==='j'))||(ev.ctrlKey&&k==='u'))){
+        ev.preventDefault(); sendActivity(pid, { kind:'restricted_key', blocked:true, t:Date.now() });
+      }
+    };
+
+    ta.addEventListener('copy', onCopy);
+    ta.addEventListener('cut', onCut);
+    ta.addEventListener('paste', onPaste);
+    ta.addEventListener('drop', onDrop);
+    ta.addEventListener('contextmenu', onCtx);
+    ta.addEventListener('keydown', onKey);
+    window.addEventListener('blur', onBlur);
+    ED.cleanup = function(){
+      ta.removeEventListener('copy', onCopy);
+      ta.removeEventListener('cut', onCut);
+      ta.removeEventListener('paste', onPaste);
+      ta.removeEventListener('drop', onDrop);
+      ta.removeEventListener('contextmenu', onCtx);
+      ta.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
+
+    if(sub.locked) return;
+
+    $('#rst').onclick = function(){
+      ta.value = p.starter_code || '';
+      toast('Starter code restored');
+    };
+    $('#sav').onclick = function(){
+      LaboraAPI.post('/api/workspace/'+pid+'/save/', { code: ta.value }).then(function(res){
+        toast('Saved (v'+res.version+')');
+      }).catch(function(err){ toast(err.message); });
+    };
+    function doRun(runTests){
+      var b = $('#run'), bt = $('#runt');
+      if(b) b.disabled = true; if(bt) bt.disabled = true;
+      $('#st').innerHTML = '<span class="spin"></span> Running…';
+      LaboraAPI.post('/api/workspace/'+pid+'/run/', {
+        code: ta.value,
+        stdin: $('#stdin') ? $('#stdin').value : '',
+        run_tests: !!runTests
+      }).then(function(res){
+        if(b) b.disabled = false; if(bt) bt.disabled = false;
+        $('#st').textContent = res.status + (res.time ? ' · '+res.time+'s' : '');
+        var txt = (res.compile_output||'') + (res.stderr ? (res.compile_output?'\n':'')+res.stderr : '') + (res.stdout ? ((res.compile_output||res.stderr)?'\n':'')+res.stdout : '');
+        var tgHtml = '';
+        if(res.test_summary && res.test_summary.results){
+          tgHtml = '<div class="tgres">'+res.test_summary.results.map(function(tc, i){
+            return '<span class="tgbadge '+(tc.passed?'pass':'fail')+'">Test '+(i+1)+': '+(tc.passed?'Passed':esc(tc.status))+'</span>';
+          }).join('')+'</div>';
+        }
+        $('#outb').innerHTML = '<pre>'+esc(txt || '(no output)')+'</pre>'+tgHtml;
+      }).catch(function(err){
+        if(b) b.disabled = false; if(bt) bt.disabled = false;
+        $('#st').textContent = 'Error';
+        $('#outb').innerHTML = '<pre>'+esc(err.message)+'</pre>';
+      });
+    }
+    $('#run').onclick = function(){ doRun(false); };
+    if($('#runt')) $('#runt').onclick = function(){ doRun(true); };
+
+    $('#subbtn').onclick = function(){
+      var sb = $('#subbtn'); sb.disabled = true;
+      $('#st').innerHTML = '<span class="spin"></span> Evaluating &amp; submitting…';
+      LaboraAPI.post('/api/workspace/'+pid+'/submit/', { code: ta.value }).then(function(res){
+        ED.ws = res;
+        DB.practicalsByRoom[ED.roomId] = null;
+        toast('Practical submitted for faculty review!');
+        render();
+      }).catch(function(err){
+        sb.disabled = false;
+        $('#st').textContent = 'Submit blocked';
+        toast(err.message);
+      });
+    };
+  }
+
+  function render(){
+    var r = $('#root'), rt = route();
+    if(ED.cleanup){ ED.cleanup(); ED.cleanup = null; }
+    if(rt.v === 'editor'){
+      r.innerHTML = vEditor(rt.a, rt.b);
+      bindEditor();
+      window.scrollTo(0, 0);
+      return;
+    }
+    ED.ws = null;
+    if(rt.v === 'subject') r.innerHTML = shell('dashboard', vSubject(rt.a));
+    else if(rt.v === 'record') r.innerHTML = shell('record', vRecord());
+    else r.innerHTML = shell('dashboard', vDash());
+    var so = $('#so'); if(so) so.onclick = LaboraAPI.logout;
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('input', function(ev){
+    if(MD && ev.target.dataset && ev.target.dataset.pf){ MD[ev.target.dataset.pf] = ev.target.value; liveMD(); return; }
+    if(ev.target.id === 'sq'){ SF.q = ev.target.value; refreshSubject(); }
+  });
+  document.addEventListener('change', function(ev){
+    if(MD && ev.target.name === 'fmt'){ MD.fmt = ev.target.value; liveMD(); return; }
+    if(MD && (ev.target.name === 'pmode' || ev.target.name === 'gmode')){
+      var pm = ev.target.name === 'pmode';
+      MD[pm?'pmode':'gmode'] = ev.target.value;
+      liveMD();
+      if(ev.target.value==='custom') $(pm?'#ptext':'#gtext').focus();
+      return;
+    }
+    var f = ev.target.dataset && ev.target.dataset.f;
+    if(f){ var p = f.split('.'); SF[p[0]][p[1]] = ev.target.checked; refreshSubject(); }
+  });
+  document.addEventListener('click', function(ev){
+    if(ev.target.closest('#clr')){ SF.ap.y=SF.ap.n=SF.co.s=SF.co.u=false; refreshSubject(); return; }
+    var d = ev.target.closest('[data-open]');
+    if(d){ openRecordModal(d.dataset.open); return; }
+    if(ev.target.closest('[data-mclose]') || ev.target.id === 'ov'){ if(MD && MD.stage!=='busy'){ MD=null; drawRecordModal(); } return; }
+    if(ev.target.closest('#mgo')){ generateRecord(); return; }
+    if(ev.target.closest('[data-msave]')){ if(MD && MD.file) LaboraAPI.triggerSave(MD.file); }
+  });
+  window.addEventListener('hashchange', function(){ MD=null; drawRecordModal(); SF={q:'',ap:{y:false,n:false},co:{s:false,u:false}}; render(); });
+
+  LaboraAPI.requireRole(['student']).then(function(me){
+    DB.me = me;
+    return loadRooms();
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

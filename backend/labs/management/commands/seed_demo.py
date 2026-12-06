@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from accounts.models import Batch, CollegeSettings, Department, Subject, User
-from labs.models import ApprovalStatus, Execution, Practical, QuestionSection, SectionQuestion, Submission
+from labs.models import ApprovalStatus, Classroom, Execution, Practical, QuestionSection, SectionQuestion, Submission
 
 SUBJECT_DEFS = [
     {
@@ -195,11 +195,12 @@ class Command(BaseCommand):
                 u.save()
             return u
 
-        mk("admin", User.Role.ADMIN, "admin123", first_name="Lab", last_name="Admin")
-        teacher = mk("teacher", User.Role.TEACHER, "teacher123", first_name="Anitha", last_name="R")
+        mk("admin", User.Role.ADMIN, "admin123", first_name="Lab", last_name="Admin", email="admin@labora.edu")
+        teacher = mk("teacher", User.Role.TEACHER, "teacher123", first_name="Anitha", last_name="R",
+                     email="teacher@labora.edu", designation="Associate Professor")
         students = [
             mk(f"student{i}", User.Role.STUDENT, "student123", first_name="Student", last_name=chr(64 + i),
-               roll_no=f"MCA{i:03d}", batch="2025-27", semester=1)
+               email=f"student{i}@labora.edu", roll_no=f"MCA{i:03d}", batch="2025-27", semester=1)
             for i in range(1, 5)
         ]
         primary_student = students[0]
@@ -214,6 +215,22 @@ class Command(BaseCommand):
             subj.teachers.add(teacher)
             subj.students.add(*students)
 
+            room, _ = Classroom.objects.get_or_create(
+                course_code=s_def["code"],
+                batch="2025-27",
+                defaults={
+                    "name": f"MCA 2025-27 – {s_def['name']}",
+                    "subject_name": s_def["name"],
+                    "programme": dept,
+                    "programme_code": dept.code,
+                    "join_code": Classroom.generate_join_code(),
+                    "subject": subj,
+                    "created_by": teacher,
+                },
+            )
+            room.teachers.add(teacher)
+            room.students.add(*students)
+
             # Clean up practicals and sections that are not part of current definition
             valid_exp_nos = [p_def["experiment_no"] for p_def in s_def["practicals"]]
             subj.practicals.exclude(experiment_no__in=valid_exp_nos).delete()
@@ -224,6 +241,7 @@ class Command(BaseCommand):
                 prac, _ = Practical.objects.update_or_create(
                     subject=subj, experiment_no=p_def["experiment_no"],
                     defaults={
+                        "classroom": room,
                         "title": p_def["title"],
                         "aim": p_def["aim"],
                         "question": p_def["question"],
