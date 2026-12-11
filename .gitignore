@@ -1,10 +1,43 @@
+# Python
 venv/
 backend/venv/
 .venv/
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyo
+*.pyd
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Databases and backups
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+db_before_*.sqlite3
+*.db
+*.db-journal
+
+# Django
 backend/media/
 backend/staticfiles/
+backend/logs/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
 .DS_Store
 Thumbs.db
+
+# Generated test artifacts
+test_record.pdf
+backend/test_record.pdf
