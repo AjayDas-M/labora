@@ -104,32 +104,96 @@ python manage.py test accounts labs -v 2
 ---
 
 ## Project Structure
+## Project Structure
 
 ```text
 labora/
-├── completeDemo.html              # Reference UI prototype
-├── LABORA_workflow.png            # Application workflow diagram
-└── backend/
-    ├── manage.py
-    ├── requirements.txt
-    ├── .env.example
-    ├── db.sqlite3
-    ├── labora/                    # Django settings & URL routing
-    │   ├── settings.py
-    │   └── urls.py
-    ├── accounts/                  # Users, roles, programmes, batches, subjects, Excel utils
-    │   ├── models.py
-    │   ├── serializers.py
-    │   ├── views.py
-    │   ├── permissions.py
-    │   └── excel_utils.py
-    └── labs/                      # Classrooms, practicals, test cases, execution, records, portals
-        ├── models.py
-        ├── serializers.py
-        ├── views.py
-        ├── executor.py
-        ├── indicators.py
-        ├── records.py
-        ├── static/labs/           # Shared JWT API client (api.js) & logo
-        └── templates/labs/        # Login, Admin, Faculty, Student portals & PDF template
+│
+├── accounts/                         # User management, authentication and roles
+│   ├── migrations/
+│   ├── admin.py
+│   ├── apps.py
+│   ├── excel_utils.py
+│   ├── models.py
+│   ├── permissions.py
+│   ├── serializers.py
+│   ├── tests.py
+│   └── views.py
+│
+├── archive/
+│   └── design/
+│       └── completeDemo.html         # Archived UI design reference
+│
+├── labora/                           # Django project configuration
+│   ├── __init__.py
+│   ├── asgi.py
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+│
+├── labs/                             # Programming labs and practical management
+│   ├── management/
+│   │   └── commands/
+│   │       └── seed_demo.py
+│   ├── migrations/
+│   ├── static/
+│   │   └── labs/
+│   │       ├── api.js
+│   │       └── logo.png
+│   ├── admin.py
+│   ├── ai_review.py
+│   ├── apps.py
+│   ├── executor.py
+│   ├── indicators.py
+│   ├── models.py
+│   ├── records.py
+│   ├── section_records.py
+│   ├── secure_browser.py
+│   ├── serializers.py
+│   ├── tests.py
+│   └── views.py
+│
+├── media/                            # Uploaded programme record templates
+│   └── templates/
+│       └── programme/
+│           ├── mca_tpl.docx
+│           ├── mca_tpl_HfeNUtw.docx
+│           └── mca_tpl_KGZnE9l.docx
+│
+├── static/                           # Root-level static assets
+│   └── labs/
+│
+├── templates/                        # Django HTML templates
+│   └── labs/
+│       ├── activate.html
+│       ├── admin_portal.html
+│       ├── faculty_portal.html
+│       ├── forgot_password.html
+│       ├── login.html
+│       ├── question_portal.html
+│       ├── record.html
+│       ├── reset_password.html
+│       ├── section_questions.html
+│       └── student_portal.html
+│
+├── .env.example                      # Environment configuration template
+├── .gitignore                        # Git ignore rules
+├── manage.py                         # Django management entry point
+├── README.md                         # Project documentation
+└── requirements.txt                  # Python dependencies
 ```
+
+### Directory Descriptions
+
+- **`accounts/`** – Handles authentication, user roles, programmes, departments, batches, subjects, and bulk user management.
+- **`labs/`** – Handles classrooms, practicals, test cases, code execution, submissions, activity monitoring, and laboratory record generation.
+- **`labora/`** – Contains Django project settings, URL routing, ASGI, and WSGI configuration.
+- **`templates/`** – Contains Admin, Faculty, Student, login, activation, and password recovery HTML pages.
+- **`static/`** – Contains root-level frontend static assets.
+- **`media/`** – Stores uploaded programme-specific Word laboratory record templates.
+- **`archive/`** – Contains archived design references.
+- **`manage.py`** – Django command-line management entry point.
+- **`requirements.txt`** – Python package dependencies.
+- **`.env.example`** – Sample environment configuration.
+
+    
