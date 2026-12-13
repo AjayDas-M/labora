@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LABORA – Question Portal</title>
-  <meta name="description" content="LABORA Question Portal – manage, approve and download section-wise questions." />
+  <meta name="description" content="LABORA Question Portal – create, manage and download section-wise questions." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -26,13 +26,8 @@
       --accent-hover: #7c7ff7;
       --accent-glow: rgba(99,102,241,0.25);
       --success: #10b981;
-      --success-bg: rgba(16,185,129,0.12);
       --warning: #f59e0b;
-      --warning-bg: rgba(245,158,11,0.12);
       --danger: #ef4444;
-      --danger-bg: rgba(239,68,68,0.12);
-      --pending: #8b5cf6;
-      --pending-bg: rgba(139,92,246,0.12);
       --radius: 12px;
       --radius-sm: 8px;
       --radius-xs: 6px;
@@ -199,20 +194,6 @@
     .btn-xs { padding: 4px 9px; font-size: 11px; border-radius: 6px; }
     .btn-full { width: 100%; justify-content: center; }
 
-    /* ===== STATUS BADGES ===== */
-    .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 10px; border-radius: 20px;
-      font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
-    }
-    .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
-    .badge-approved  { background: var(--success-bg);  color: var(--success);  border: 1px solid rgba(16,185,129,0.3);  }
-    .badge-approved::before  { background: var(--success); box-shadow: 0 0 6px var(--success); }
-    .badge-rejected  { background: var(--danger-bg);   color: var(--danger);   border: 1px solid rgba(239,68,68,0.3);   }
-    .badge-rejected::before  { background: var(--danger); }
-    .badge-pending   { background: var(--pending-bg);  color: var(--pending);  border: 1px solid rgba(139,92,246,0.3);  }
-    .badge-pending::before   { background: var(--pending); animation: pulse 1.5s infinite; }
-
     /* ===== PAGE HEADER ===== */
     .page-header {
       display: flex; align-items: flex-start; justify-content: space-between;
@@ -240,9 +221,6 @@
       transition: border-color var(--transition), box-shadow var(--transition);
     }
     .section-card:hover { border-color: var(--border-active); box-shadow: var(--shadow-sm); }
-    .section-card.approved { border-color: rgba(16,185,129,0.3); }
-    .section-card.rejected { border-color: rgba(239,68,68,0.2); }
-
     .section-header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 18px 22px; cursor: pointer; gap: 12px;
@@ -288,14 +266,6 @@
       padding: 14px 0 18px;
     }
     .section-action-bar .left { display: flex; gap: 10px; flex-wrap: wrap; }
-    .section-action-bar .right { display: flex; gap: 10px; flex-wrap: wrap; }
-
-    .approval-hint {
-      font-size: 12px; color: var(--text-muted);
-      padding: 6px 12px; border-radius: var(--radius-xs);
-      background: var(--warning-bg); color: var(--warning);
-      border: 1px solid rgba(245,158,11,0.25);
-    }
 
     /* ===== QUESTIONS TABLE ===== */
     .questions-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
@@ -315,7 +285,6 @@
     .questions-table tr:hover td { background: rgba(255,255,255,0.02); }
     .q-no { font-weight: 700; color: var(--accent); width: 48px; }
     .q-marks { width: 60px; color: var(--text-muted); text-align: center; }
-    .q-status { width: 100px; }
     .q-actions { width: 220px; }
     .q-text { color: var(--text); line-height: 1.6; white-space: pre-wrap; }
 
@@ -421,13 +390,6 @@
     .loading-overlay {
       display: flex; align-items: center; justify-content: center;
       padding: 48px; gap: 14px; color: var(--text-muted); font-size: 14px;
-    }
-
-    /* ===== REJECT REASON BOX ===== */
-    .reject-reason {
-      font-size: 12px; color: var(--danger);
-      background: var(--danger-bg); border: 1px solid rgba(239,68,68,0.2);
-      border-radius: 6px; padding: 6px 10px; margin-top: 6px;
     }
 
     /* ===== RESPONSIVE ===== */
@@ -541,21 +503,6 @@
   </div>
 </div>
 
-<!-- ============================================================ REJECT MODAL -->
-<div class="modal-overlay" id="reject-modal">
-  <div class="modal">
-    <h3 id="reject-modal-title">Reject</h3>
-    <div class="form-group">
-      <label class="form-label">Reason (optional)</label>
-      <textarea class="form-control" id="reject-reason" placeholder="Explain the reason for rejection…"></textarea>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeRejectModal()">Cancel</button>
-      <button class="btn btn-danger" onclick="confirmReject()">Confirm Reject</button>
-    </div>
-  </div>
-</div>
-
 <!-- ============================================================ EDIT SECTION MODAL -->
 <div class="modal-overlay" id="edit-section-modal">
   <div class="modal">
@@ -629,7 +576,6 @@ function getStoredToken() {
 let token = getStoredToken();
 let currentUser = null;
 let subjects = [];
-let rejectTarget = null; // {type:'section'|'question', id}
 
 // ================================================================
 // API
@@ -794,7 +740,7 @@ function renderSections(sections) {
   const isTeacher = currentUser.role === 'teacher' || currentUser.role === 'admin';
   sections.forEach(sec => {
     const card = document.createElement('div');
-    card.className = `section-card ${sec.status}`;
+    card.className = 'section-card';
     card.id = `section-card-${sec.id}`;
     card.innerHTML = buildSectionCard(sec, isTeacher);
     grid.appendChild(card);
@@ -802,11 +748,8 @@ function renderSections(sections) {
 }
 
 function buildSectionCard(sec, isTeacher) {
-  const badgeHtml = `<span class="badge badge-${sec.status}">${sec.status_label}</span>`;
   const qCount = sec.question_count || 0;
-  const allApproved = sec.all_questions_approved;
-
-  let headerActions = badgeHtml;
+  let headerActions = '';
   if (isTeacher) {
     headerActions += `
       <button class="btn btn-ghost btn-sm" onclick="openEditSection(event,${sec.id})" title="Edit section">✏️</button>
@@ -815,53 +758,25 @@ function buildSectionCard(sec, isTeacher) {
 
   let sectionActions = '';
   if (isTeacher) {
-    const canApprove = allApproved && qCount > 0;
     sectionActions = `
       <div class="section-action-bar">
         <div class="left">
           <button class="btn btn-primary btn-sm" onclick="toggleAddQuestion(${sec.id})">＋ Add Question</button>
         </div>
-        <div class="right">
-          ${!canApprove && sec.status !== 'approved' ? `<span class="approval-hint">⚠ Approve all questions first</span>` : ''}
-          <button class="btn btn-success btn-sm" ${canApprove || sec.status === 'approved' ? '' : 'disabled'}
-            onclick="approveSection(${sec.id})" title="${canApprove ? 'Approve section' : 'All questions must be approved first'}">
-            ✓ Approve Section
-          </button>
-          <button class="btn btn-danger btn-sm" onclick="rejectSection(${sec.id})">✗ Reject Section</button>
-          ${sec.status !== 'pending' ? `<button class="btn btn-ghost btn-sm" onclick="resetSection(${sec.id})">↺ Reset</button>` : ''}
-        </div>
       </div>`;
   }
 
-  let downloadBar = '';
-  if (!isTeacher && sec.status === 'approved') {
-    downloadBar = `
-      <div class="download-bar">
-        <div class="label">Section Approved ✓
-          <small>Download all ${qCount} question${qCount!==1?'s':''} in this section</small>
-        </div>
-        <div class="download-btn-group">
-          <button class="btn btn-success btn-sm" onclick="downloadSection(${sec.id},'pdf')">⬇ PDF</button>
-          <button class="btn btn-ghost btn-sm"   onclick="downloadSection(${sec.id},'docx')">⬇ Word (.docx)</button>
-        </div>
-      </div>`;
-  } else if (isTeacher && sec.status === 'approved') {
-    downloadBar = `
-      <div class="download-bar" style="background:rgba(99,102,241,0.08);border-color:rgba(99,102,241,0.25)">
-        <div class="label" style="color:#a5b4fc">Section Approved ✓
-          <small>Download all ${qCount} question${qCount!==1?'s':''} (Teacher preview)</small>
-        </div>
-        <div class="download-btn-group">
-          <button class="btn btn-primary btn-sm" onclick="downloadSection(${sec.id},'pdf')">⬇ PDF</button>
-          <button class="btn btn-ghost btn-sm"   onclick="downloadSection(${sec.id},'docx')">⬇ Word (.docx)</button>
-        </div>
-      </div>`;
-  }
-
-  let rejectInfo = '';
-  if (sec.status === 'rejected' && sec.rejection_reason) {
-    rejectInfo = `<div class="reject-reason">Rejected: ${esc(sec.rejection_reason)}</div>`;
-  }
+  const downloadBar = `
+    <div class="download-bar"${isTeacher ? ' style="background:rgba(99,102,241,0.08);border-color:rgba(99,102,241,0.25)"' : ''}>
+      <div class="label"${isTeacher ? ' style="color:#a5b4fc"' : ''}>
+        Download section questions
+        <small>Download all ${qCount} question${qCount !== 1 ? 's' : ''}${isTeacher ? ' (Teacher preview)' : ''}</small>
+      </div>
+      <div class="download-btn-group">
+        <button class="btn ${isTeacher ? 'btn-primary' : 'btn-success'} btn-sm" onclick="downloadSection(${sec.id},'pdf')">⬇ PDF</button>
+        <button class="btn btn-ghost btn-sm" onclick="downloadSection(${sec.id},'docx')">⬇ Word (.docx)</button>
+      </div>
+    </div>`;
 
   const questionsHtml = buildQuestionsTable(sec, isTeacher);
 
@@ -880,7 +795,6 @@ function buildSectionCard(sec, isTeacher) {
       </div>
     </div>
     <div class="section-body" id="section-body-${sec.id}">
-      ${rejectInfo}
       ${sectionActions}
       <div id="questions-area-${sec.id}">
         ${questionsHtml}
@@ -923,7 +837,6 @@ function buildQuestionsTable(sec, isTeacher) {
           <th class="q-no">Q#</th>
           <th>Question</th>
           <th class="q-marks">Marks</th>
-          <th class="q-status">Status</th>
           ${isTeacher ? '<th class="q-actions">Actions</th>' : ''}
         </tr>
       </thead>
@@ -932,18 +845,11 @@ function buildQuestionsTable(sec, isTeacher) {
 }
 
 function buildQuestionRow(q, isTeacher, secId) {
-  const statusBadge = `<span class="badge badge-${q.status}">${q.status_label}</span>`;
-  let rejectHint = '';
-  if (q.status === 'rejected' && q.rejection_reason) {
-    rejectHint = `<div class="reject-reason" style="margin-top:4px">${esc(q.rejection_reason)}</div>`;
-  }
   let actions = '';
   if (isTeacher) {
     actions = `
       <td class="q-actions">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-success btn-xs" onclick="approveQuestion(${q.id},${secId})" ${q.status==='approved'?'disabled':''}>✓</button>
-          <button class="btn btn-danger btn-xs"  onclick="rejectQuestion(${q.id},${secId})"  ${q.status==='rejected'?'disabled':''}>✗</button>
           <button class="btn btn-ghost btn-xs"   onclick="openEditQuestion(${q.id})"        title="Edit">✏️</button>
           <button class="btn btn-ghost btn-xs"   onclick="deleteQuestion(${q.id},${secId})" title="Delete">🗑</button>
         </div>
@@ -952,9 +858,8 @@ function buildQuestionRow(q, isTeacher, secId) {
   return `
     <tr id="question-row-${q.id}">
       <td class="q-no">${q.question_no}</td>
-      <td><div class="q-text">${esc(q.text)}</div>${rejectHint}</td>
+      <td><div class="q-text">${esc(q.text)}</div></td>
       <td class="q-marks">${q.marks || '–'}</td>
-      <td class="q-status">${statusBadge}</td>
       ${actions}
     </tr>`;
 }
@@ -1035,31 +940,6 @@ async function saveEditSection() {
   } catch (err) { showToast(err.message, 'error'); }
 }
 
-async function approveSection(id) {
-  try {
-    await apiFetch(`/question-sections/${id}/approve/`, { method: 'POST' });
-    showToast('Section approved! Students can now download it.', 'success');
-    const subjectId = document.getElementById('subject-select').value;
-    loadSections(subjectId);
-  } catch (err) { showToast(err.message, 'error'); }
-}
-
-function rejectSection(id) {
-  rejectTarget = { type: 'section', id };
-  document.getElementById('reject-modal-title').textContent = 'Reject Section';
-  document.getElementById('reject-reason').value = '';
-  document.getElementById('reject-modal').classList.add('visible');
-}
-
-async function resetSection(id) {
-  try {
-    await apiFetch(`/question-sections/${id}/reset/`, { method: 'POST' });
-    showToast('Section reset to pending.', 'info');
-    const subjectId = document.getElementById('subject-select').value;
-    loadSections(subjectId);
-  } catch (err) { showToast(err.message, 'error'); }
-}
-
 // ================================================================
 // QUESTION INTERACTIONS
 // ================================================================
@@ -1083,42 +963,6 @@ async function addQuestion(sectionId) {
     document.getElementById(`nq-marks-${sectionId}`).value = '';
     document.getElementById(`nq-text-${sectionId}`).value = '';
     showToast('Question added!', 'success');
-    const subjectId = document.getElementById('subject-select').value;
-    loadSections(subjectId);
-  } catch (err) { showToast(err.message, 'error'); }
-}
-
-async function approveQuestion(qId, secId) {
-  try {
-    await apiFetch(`/questions/${qId}/approve/`, { method: 'POST' });
-    showToast('Question approved!', 'success');
-    const subjectId = document.getElementById('subject-select').value;
-    loadSections(subjectId);
-  } catch (err) { showToast(err.message, 'error'); }
-}
-
-function rejectQuestion(qId, secId) {
-  rejectTarget = { type: 'question', id: qId, secId };
-  document.getElementById('reject-modal-title').textContent = 'Reject Question';
-  document.getElementById('reject-reason').value = '';
-  document.getElementById('reject-modal').classList.add('visible');
-}
-
-function closeRejectModal() {
-  document.getElementById('reject-modal').classList.remove('visible');
-  rejectTarget = null;
-}
-
-async function confirmReject() {
-  if (!rejectTarget) return;
-  const reason = document.getElementById('reject-reason').value.trim();
-  try {
-    const url = rejectTarget.type === 'section'
-      ? `/question-sections/${rejectTarget.id}/reject/`
-      : `/questions/${rejectTarget.id}/reject/`;
-    await apiFetch(url, { method: 'POST', body: JSON.stringify({ reason }) });
-    closeRejectModal();
-    showToast('Rejected.', 'info');
     const subjectId = document.getElementById('subject-select').value;
     loadSections(subjectId);
   } catch (err) { showToast(err.message, 'error'); }

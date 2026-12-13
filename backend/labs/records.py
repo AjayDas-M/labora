@@ -59,13 +59,13 @@ def record_context(student, subject, submissions) -> dict:
         "student": {
             "name": student.get_full_name() or student.username,
             "roll_no": student.roll_no,
-            "batch": student.batch,
+            "batch": student.batch.name if student.batch else "",
             "department": student.department.name if student.department else "",
         },
         # Flat fields for docxtpl top-level access
         "student_name": student.get_full_name() or student.username,
         "roll_no": student.roll_no,
-        "batch": student.batch,
+        "batch": student.batch.name if student.batch else "",
         "department": student.department.name if student.department else "",
         "subject": {
             "name": subject.name,

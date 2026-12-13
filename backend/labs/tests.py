@@ -1,11 +1,18 @@
 import time
+import os
 
 from django.core.management import call_command
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from accounts.models import CollegeSettings, User
-from labs.models import Practical, Submission
+from accounts.models import CollegeSettings, Department, Subject, SubjectMembership, User
+from labs.models import (
+    Execution,
+    Practical,
+    PracticalTestCase,
+    Submission,
+)
 from labs.secure_browser import compute_signature
 
 KEY = "test-key"
@@ -24,14 +31,113 @@ JAVA_FACT = (
 )
 
 
+class LabsStage2ModelTests(TestCase):
+    def setUp(self):
+        department = Department.objects.create(name="Computer Applications", code="MCA")
+        subject = Subject.objects.create(
+            name="Programming",
+            code="CS101",
+            semester=1,
+            department=department,
+        )
+        student = User.objects.create_user(
+            username="stage2_student",
+            password="student123",
+            role=User.Role.STUDENT,
+            department=department,
+            roll_no="MCA900",
+        )
+        teacher = User.objects.create_user(
+            username="stage2_teacher",
+            password="teacher123",
+            role=User.Role.TEACHER,
+            department=department,
+        )
+        SubjectMembership.objects.create(subject=subject, user=student)
+        SubjectMembership.objects.create(subject=subject, user=teacher)
+        self.practical = Practical.objects.create(
+            subject=subject,
+            experiment_no=1,
+            title="Stage 2 Test",
+            aim="Test",
+            question="Test",
+            language="python",
+        )
+        self.student = student
+
+    def test_practical_test_case_unique_constraint(self):
+        PracticalTestCase.objects.create(
+            practical=self.practical,
+            test_case_no=1,
+            input_data="7",
+            expected_output="Prime",
+        )
+        with self.assertRaises(IntegrityError):
+            PracticalTestCase.objects.create(
+                practical=self.practical,
+                test_case_no=1,
+                input_data="11",
+                expected_output="Prime",
+            )
+
+    def test_execution_can_reference_test_case_and_submission(self):
+        test_case = PracticalTestCase.objects.create(
+            practical=self.practical,
+            test_case_no=1,
+            input_data="7",
+            expected_output="Prime",
+        )
+        submission = Submission.objects.create(
+            practical=self.practical,
+            student=self.student,
+        )
+        execution = Execution.objects.create(
+            submission=submission,
+            test_case=test_case,
+            code="print('Prime')",
+            status="Accepted",
+        )
+        self.assertEqual(execution.submission, submission)
+        self.assertEqual(execution.test_case, test_case)
+
+    def test_submission_record_execution_must_belong_to_submission(self):
+        submission = Submission.objects.create(
+            practical=self.practical,
+            student=self.student,
+        )
+        other_student = User.objects.create_user(
+            username="stage2_other",
+            password="student123",
+            role=User.Role.STUDENT,
+            roll_no="MCA901",
+        )
+        other_submission = Submission.objects.create(
+            practical=self.practical,
+            student=other_student,
+        )
+        execution = Execution.objects.create(
+            submission=other_submission,
+            code="print('other')",
+            status="Accepted",
+        )
+        submission.record_execution = execution
+        try:
+            submission.full_clean()
+        except Exception:
+            pass
+        else:
+            self.fail("record_execution accepted an execution from another submission")
+
+
 @override_settings(CODE_EXECUTOR="local", SECURE_BROWSER_KEY=KEY)
 class LaboraFlowTests(TestCase):
     def setUp(self):
-        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        call_command("seed_demo", stdout=open(os.devnull, "w"))
+        Submission.objects.filter(student__username="student1").delete()
         self.c = APIClient()
-        self.py = Practical.objects.get(language="python")
-        self.cprog = Practical.objects.get(language="c")
-        self.java = Practical.objects.get(language="java")
+        self.py = Practical.objects.get(language="python", experiment_no=1)
+        self.cprog = Practical.objects.get(language="c", experiment_no=1)
+        self.java = Practical.objects.get(language="java", experiment_no=1)
 
     def login(self, username, pw):
         r = self.c.post("/api/auth/login/", {"username": username, "password": pw}, format="json")
@@ -70,6 +176,17 @@ class LaboraFlowTests(TestCase):
         # teachers are not gated
         r = self.c.post("/api/auth/login/", {"username": "teacher", "password": "teacher123"}, format="json")
         self.assertEqual(r.status_code, 200)
+
+    def test_record_overview_uses_subject_memberships(self):
+        self.login("student1", "student123")
+        r = self.c.get("/api/records/")
+        self.assertEqual(r.status_code, 200, r.content)
+        subjects = r.json()
+        self.assertEqual(len(subjects), 3)
+        self.assertEqual(
+            {item["subject"]["code"] for item in subjects},
+            {"MCA101", "MCA102", "MCA103"},
+        )
 
     def test_run_all_languages(self):
         self.login("student1", "student123")
@@ -154,3 +271,67 @@ class LaboraFlowTests(TestCase):
         User.objects.create_user("outsider", password="pw12345", role="student")
         self.login("outsider", "pw12345")
         self.assertEqual(self.c.get(f"/api/workspace/{self.py.id}/").status_code, 403)
+
+    def test_question_portal_renders_without_approval_controls(self):
+        response = self.c.get("/question-portal/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Create New Section")
+        self.assertContains(response, "Download section questions")
+        for obsolete_reference in (
+            "approveSection",
+            "approveQuestion",
+            "rejectSection",
+            "rejectQuestion",
+            "rejection_reason",
+            "status_label",
+            "/approve/",
+            "/reject/",
+            "/reset/",
+        ):
+            self.assertNotContains(response, obsolete_reference)
+
+    def test_teacher_can_manage_question_sections_and_questions(self):
+        self.login("teacher", "teacher123")
+        section_url = "/api/question-sections/"
+        question_url = "/api/questions/"
+
+        response = self.c.post(section_url, {
+            "subject": self.py.subject_id,
+            "section_number": 99,
+            "title": "CRUD Verification",
+            "description": "Portal CRUD test",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        section_id = response.json()["id"]
+
+        response = self.c.get(f"{section_url}?subject={self.py.subject_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any(section["id"] == section_id for section in response.json()))
+
+        response = self.c.patch(f"{section_url}{section_id}/", {
+            "title": "Updated CRUD Verification",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+
+        response = self.c.post(question_url, {
+            "section": section_id,
+            "question_no": 1,
+            "text": "Question CRUD verification",
+            "marks": 5,
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        question_id = response.json()["id"]
+
+        response = self.c.get(f"{question_url}?section={section_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any(question["id"] == question_id for question in response.json()))
+
+        response = self.c.patch(f"{question_url}{question_id}/", {
+            "text": "Updated question CRUD verification",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["text"], "Updated question CRUD verification")
+
+        self.assertEqual(self.c.delete(f"{question_url}{question_id}/").status_code, 204)
+        self.assertEqual(self.c.delete(f"{section_url}{section_id}/").status_code, 204)

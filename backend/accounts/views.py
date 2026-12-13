@@ -13,7 +13,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from labs.secure_browser import is_secure_browser_request
 
-from .models import Batch, CollegeSettings, Department, Subject, User
+from .models import Batch, CollegeSettings, Department, Subject, SubjectMembership, User
 from .permissions import IsAdminRole, ReadOnlyOrAdmin
 from .serializers import (BatchSerializer, CollegeSettingsSerializer, DepartmentSerializer, MeSerializer, SubjectSerializer,
                           UserSerializer)
@@ -63,23 +63,6 @@ class BatchViewSet(viewsets.ModelViewSet):
     permission_classes = [ReadOnlyOrAdmin]
 
     def get_queryset(self):
-        # Auto-populate batches from existing student records if not present
-        existing = set(Batch.objects.values_list("name", "department_id"))
-        student_combos = (
-            User.objects.filter(role=User.Role.STUDENT, department__isnull=False)
-            .exclude(batch="")
-            .values("batch", "department_id", "semester")
-            .distinct()
-        )
-        to_create = []
-        for c in student_combos:
-            if (c["batch"], c["department_id"]) not in existing:
-                to_create.append(
-                    Batch(name=c["batch"], department_id=c["department_id"], semester=c["semester"] or 1)
-                )
-                existing.add((c["batch"], c["department_id"]))
-        if to_create:
-            Batch.objects.bulk_create(to_create, ignore_conflicts=True)
         return Batch.objects.select_related("department").all()
 
 
@@ -89,12 +72,14 @@ class SubjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Subject.objects.select_related("department").prefetch_related("teachers", "students")
+        qs = Subject.objects.select_related("department").prefetch_related(
+            "memberships__user"
+        )
         if u.is_admin_role:
             return qs
         if u.is_teacher:
-            return qs.filter(teachers=u)
-        return qs.filter(students=u)
+            return qs.filter(memberships__user=u, memberships__user__role=User.Role.TEACHER)
+        return qs.filter(memberships__user=u, memberships__user__role=User.Role.STUDENT)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdminRole])
     def enroll(self, request, pk=None):
@@ -103,7 +88,8 @@ class SubjectViewSet(viewsets.ModelViewSet):
         ids = [s.strip() for s in request.data.get("students", []) if str(s).strip()]
         found = list(User.objects.filter(role=User.Role.STUDENT).filter(username__in=ids)) + \
             list(User.objects.filter(role=User.Role.STUDENT, roll_no__in=ids))
-        subject.students.add(*found)
+        for user in set(found):
+            SubjectMembership.objects.get_or_create(subject=subject, user=user)
         matched = {u.username for u in found} | {u.roll_no for u in found}
         return Response({"enrolled": len(set(found)), "not_found": [i for i in ids if i not in matched]})
 
@@ -114,19 +100,22 @@ class UserViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        qs = User.objects.select_related("department").order_by("role", "roll_no", "username")
+        qs = User.objects.select_related("department", "batch").order_by("role", "roll_no", "username")
         role = self.request.query_params.get("role")
         if role:
             qs = qs.filter(role=role)
         batch = self.request.query_params.get("batch")
         if batch:
-            qs = qs.filter(batch=batch)
+            try:
+                qs = qs.filter(batch_id=int(batch))
+            except (TypeError, ValueError):
+                qs = qs.filter(batch__name=batch)
         dept = self.request.query_params.get("department")
         if dept:
             qs = qs.filter(department_id=dept)
         sem = self.request.query_params.get("semester")
         if sem:
-            qs = qs.filter(semester=sem)
+            qs = qs.filter(batch__semester=sem)
         return qs
 
     @action(detail=False, methods=["post"], url_path="import")
@@ -214,7 +203,19 @@ class UserViewSet(viewsets.ModelViewSet):
 
                 batch_val = row.get("batch", "") or default_batch
                 sem_str = row.get("semester", "") or default_sem
-                sem_val = int(sem_str) if sem_str.isdigit() else None
+                sem_val = int(sem_str) if sem_str.isdigit() else 1
+                batch = None
+                if role_val == User.Role.STUDENT and batch_val:
+                    if dept:
+                        batch, _ = Batch.objects.get_or_create(
+                            name=batch_val,
+                            department=dept,
+                            defaults={"semester": sem_val},
+                        )
+                    else:
+                        matches = Batch.objects.filter(name=batch_val)
+                        if matches.count() == 1:
+                            batch = matches.first()
 
                 u = User(
                     username=uname,
@@ -222,9 +223,8 @@ class UserViewSet(viewsets.ModelViewSet):
                     last_name=row.get("last_name", ""),
                     role=role_val,
                     roll_no=row.get("roll_no", ""),
-                    batch=batch_val,
+                    batch=batch,
                     department=dept,
-                    semester=sem_val,
                 )
                 u.set_password(row.get("password") or uname)
                 u.save()

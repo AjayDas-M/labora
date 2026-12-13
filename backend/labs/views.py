@@ -13,14 +13,14 @@ from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from accounts.models import Subject, User
+from accounts.models import Subject, SubjectMembership, User
 from accounts.permissions import IsStudent, IsTeacherOrAdmin
 
 from . import records, section_records
 from .ai_review import AIUnavailable, ai_enabled, summarize_submission
 from .executor import ExecutorError, run_code
 from .indicators import compute_indicators
-from .models import ActivityEvent, ApprovalStatus, CodeVersion, Execution, Practical, QuestionSection, SectionQuestion, Submission
+from .models import ActivityEvent, CodeVersion, Execution, Practical, QuestionSection, SectionQuestion, Submission
 from .secure_browser import is_secure_browser_request
 from .serializers import (EventSerializer, ExecutionSerializer, PracticalSerializer,
                           QuestionSectionSerializer, SectionQuestionSerializer,
@@ -38,12 +38,20 @@ class RunThrottle(UserRateThrottle):
 # helpers
 # ---------------------------------------------------------------------------
 def teacher_can_access_subject(user, subject: Subject) -> bool:
-    return user.is_admin_role or subject.teachers.filter(pk=user.pk).exists()
+    return user.is_admin_role or SubjectMembership.objects.filter(
+        subject=subject,
+        user=user,
+        user__role=User.Role.TEACHER,
+    ).exists()
 
 
 def get_student_practical(request, practical_id) -> Practical:
     p = get_object_or_404(Practical.objects.select_related("subject"), pk=practical_id, is_published=True)
-    if not p.subject.students.filter(pk=request.user.pk).exists():
+    if not SubjectMembership.objects.filter(
+        subject=p.subject,
+        user=request.user,
+        user__role=User.Role.STUDENT,
+    ).exists():
         raise PermissionDenied("You are not enrolled in this subject.")
     if p.require_secure_browser and not is_secure_browser_request(request):
         raise PermissionDenied({"detail": "This practical can only be opened in the LABORA Secure Browser.",
@@ -95,8 +103,15 @@ class PracticalViewSet(viewsets.ModelViewSet):
         if u.is_admin_role:
             return qs
         if u.is_teacher:
-            return qs.filter(subject__teachers=u)
-        return qs.filter(subject__students=u, is_published=True)
+            return qs.filter(
+                subject__memberships__user=u,
+                subject__memberships__user__role=User.Role.TEACHER,
+            )
+        return qs.filter(
+            subject__memberships__user=u,
+            subject__memberships__user__role=User.Role.STUDENT,
+            is_published=True,
+        )
 
     def get_serializer_class(self):
         return StudentPracticalSerializer if self.request.user.is_student else PracticalSerializer
@@ -143,7 +158,11 @@ class PracticalViewSet(viewsets.ModelViewSet):
         subs = {s.student_id: s for s in p.submissions.select_related("student")
                 .prefetch_related("events", "versions").annotate(runs=Count("executions", distinct=True))}
         rows = []
-        for st in p.subject.students.order_by("roll_no", "username"):
+        student_ids = SubjectMembership.objects.filter(
+            subject=p.subject,
+            user__role=User.Role.STUDENT,
+        ).values_list("user_id", flat=True)
+        for st in User.objects.filter(pk__in=student_ids).order_by("roll_no", "username"):
             s = subs.get(st.id)
             rows.append({
                 "student_id": st.id,
@@ -402,7 +421,11 @@ def record_overview(request):
     if not u.is_student:
         return Response({"detail": "Students only."}, status=403)
     out = []
-    for subj in u.enrolled_subjects.all().order_by("code"):
+    subjects = Subject.objects.filter(
+        memberships__user=u,
+        memberships__user__role=User.Role.STUDENT,
+    ).distinct().order_by("code")
+    for subj in subjects:
         subs = Submission.objects.filter(student=u, practical__subject=subj).select_related("practical")
         practicals = subj.practicals.filter(is_published=True)
         lang = practicals.values_list("language", flat=True).first() or ""
@@ -444,7 +467,7 @@ def records_download(request):
     u = request.user
     if u.is_student:
         student = u
-        if not subject.students.filter(pk=u.pk).exists():
+        if not SubjectMembership.objects.filter(subject=subject, user=u, user__role=User.Role.STUDENT).exists():
             raise PermissionDenied("You are not enrolled in this subject.")
     else:
         if not teacher_can_access_subject(u, subject):
@@ -496,7 +519,7 @@ def record_subject(request, subject_id):
     u = request.user
     if u.is_student:
         student = u
-        if not subject.students.filter(pk=u.pk).exists():
+        if not SubjectMembership.objects.filter(subject=subject, user=u, user__role=User.Role.STUDENT).exists():
             raise PermissionDenied()
     else:
         if not teacher_can_access_subject(u, subject):
@@ -541,7 +564,10 @@ def subject_report(request, subject_id):
     subject = get_object_or_404(Subject, pk=subject_id)
     if not teacher_can_access_subject(request.user, subject):
         raise PermissionDenied()
-    n_students = subject.students.count()
+    n_students = SubjectMembership.objects.filter(
+        subject=subject,
+        user__role=User.Role.STUDENT,
+    ).count()
     rows = []
     for p in subject.practicals.all():
         counts = dict(p.submissions.values_list("status").annotate(c=Count("id")))
@@ -559,15 +585,19 @@ def subject_report(request, subject_id):
 # Section-wise Question Management – helpers
 # ---------------------------------------------------------------------------
 def _teacher_can_access_section(user, section: QuestionSection) -> bool:
-    return user.is_admin_role or section.subject.teachers.filter(pk=user.pk).exists()
+    return teacher_can_access_subject(user, section.subject)
 
 
 def _student_enrolled_in_section(user, section: QuestionSection) -> bool:
-    return section.subject.students.filter(pk=user.pk).exists()
+    return SubjectMembership.objects.filter(
+        subject=section.subject,
+        user=user,
+        user__role=User.Role.STUDENT,
+    ).exists()
 
 
 # ---------------------------------------------------------------------------
-# QuestionSectionViewSet  (teacher CRUD + approve/reject actions)
+# QuestionSectionViewSet (teacher CRUD)
 # ---------------------------------------------------------------------------
 class QuestionSectionViewSet(viewsets.ModelViewSet):
     """CRUD for question sections. Students get read-only access to their enrolled subjects."""
@@ -576,16 +606,22 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = QuestionSection.objects.select_related("subject", "created_by", "approved_by").prefetch_related("questions")
+        qs = QuestionSection.objects.select_related("subject", "created_by").prefetch_related("questions")
         subject = self.request.query_params.get("subject")
         if subject:
             qs = qs.filter(subject_id=subject)
         if u.is_admin_role:
             return qs
         if u.is_teacher:
-            return qs.filter(subject__teachers=u)
+            return qs.filter(
+                subject__memberships__user=u,
+                subject__memberships__user__role=User.Role.TEACHER,
+            )
         # students see only sections from their enrolled subjects
-        return qs.filter(subject__students=u)
+        return qs.filter(
+            subject__memberships__user=u,
+            subject__memberships__user__role=User.Role.STUDENT,
+        )
 
     def _require_teacher_access(self, section):
         u = self.request.user
@@ -595,7 +631,7 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         subject = serializer.validated_data["subject"]
         u = self.request.user
-        if u.is_student or not (u.is_admin_role or subject.teachers.filter(pk=u.pk).exists()):
+        if u.is_student or not teacher_can_access_subject(u, subject):
             raise PermissionDenied("You do not teach this subject.")
         serializer.save(created_by=u)
 
@@ -607,51 +643,8 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
         self._require_teacher_access(instance)
         instance.delete()
 
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def approve(self, request, pk=None):
-        """Approve an entire section. All questions must already be individually approved."""
-        section = self.get_object()
-        self._require_teacher_access(section)
-        if not section.all_questions_approved:
-            return Response(
-                {"detail": "All questions must be individually approved before approving the section.",
-                 "code": "questions_not_all_approved"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        section.status = ApprovalStatus.APPROVED
-        section.approved_by = request.user
-        section.approved_at = timezone.now()
-        section.rejection_reason = ""
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reject(self, request, pk=None):
-        """Reject a section."""
-        section = self.get_object()
-        self._require_teacher_access(section)
-        section.status = ApprovalStatus.REJECTED
-        section.approved_by = None
-        section.approved_at = None
-        section.rejection_reason = str(request.data.get("reason", ""))[:1000]
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reset(self, request, pk=None):
-        """Reset section status back to pending."""
-        section = self.get_object()
-        self._require_teacher_access(section)
-        section.status = ApprovalStatus.PENDING
-        section.approved_by = None
-        section.approved_at = None
-        section.rejection_reason = ""
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
-
 # ---------------------------------------------------------------------------
-# SectionQuestionViewSet  (teacher CRUD + per-question approve/reject)
+# SectionQuestionViewSet (teacher CRUD)
 # ---------------------------------------------------------------------------
 class SectionQuestionViewSet(viewsets.ModelViewSet):
     """CRUD for individual questions within a section."""
@@ -660,16 +653,22 @@ class SectionQuestionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = SectionQuestion.objects.select_related("section__subject", "approved_by")
+        qs = SectionQuestion.objects.select_related("section__subject")
         section = self.request.query_params.get("section")
         if section:
             qs = qs.filter(section_id=section)
         if u.is_admin_role:
             return qs
         if u.is_teacher:
-            return qs.filter(section__subject__teachers=u)
+            return qs.filter(
+                section__subject__memberships__user=u,
+                section__subject__memberships__user__role=User.Role.TEACHER,
+            )
         # Students see questions only in sections of their enrolled subjects
-        return qs.filter(section__subject__students=u)
+        return qs.filter(
+            section__subject__memberships__user=u,
+            section__subject__memberships__user__role=User.Role.STUDENT,
+        )
 
     def _get_section(self, section_id):
         return get_object_or_404(QuestionSection.objects.select_related("subject"), pk=section_id)
@@ -692,57 +691,20 @@ class SectionQuestionViewSet(viewsets.ModelViewSet):
         self._require_teacher_access_to_section(instance.section)
         instance.delete()
 
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def approve(self, request, pk=None):
-        """Approve an individual question."""
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.APPROVED
-        q.approved_by = request.user
-        q.approved_at = timezone.now()
-        q.rejection_reason = ""
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reject(self, request, pk=None):
-        """Reject an individual question."""
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.REJECTED
-        q.approved_by = None
-        q.approved_at = None
-        q.rejection_reason = str(request.data.get("reason", ""))[:1000]
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reset(self, request, pk=None):
-        """Reset individual question status back to pending."""
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.PENDING
-        q.approved_by = None
-        q.approved_at = None
-        q.rejection_reason = ""
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
-
 # ---------------------------------------------------------------------------
-# Download approved section questions as PDF or DOCX
+# Download section questions as PDF or DOCX
 # ---------------------------------------------------------------------------
 @passthrough_conneg
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer, PDFRenderer, DocxRenderer])
 def download_section(request, pk):
-    """Download all questions in an approved section.
-    Students: must be enrolled in the section's subject AND section must be approved.
+    """Download all questions in a section.
+    Students must be enrolled in the section's subject.
     Teachers/admins: may download any section they can access.
     """
     section = get_object_or_404(
-        QuestionSection.objects.select_related("subject", "approved_by"),
+        QuestionSection.objects.select_related("subject"),
         pk=pk,
     )
     u = request.user
@@ -751,10 +713,6 @@ def download_section(request, pk):
         # Enforce enrollment
         if not _student_enrolled_in_section(u, section):
             raise PermissionDenied("You are not enrolled in this subject.")
-        # Enforce section approval
-        if section.status != ApprovalStatus.APPROVED:
-            raise PermissionDenied({"detail": "This section is not yet approved for download.",
-                                    "code": "section_not_approved"})
     else:
         if not _teacher_can_access_section(u, section):
             raise PermissionDenied("You do not teach this subject.")
@@ -859,9 +817,7 @@ def sample_record_template(request):
         loop_row[2].text = "{{ q.marks }}{% endfor %}"
 
         doc.add_paragraph()
-        doc.add_paragraph(
-            "Approved by: {{ approved_by }}    Date: {{ approved_at }}    Generated: {{ generated_at }}"
-        )
+        doc.add_paragraph("Generated: {{ generated_at }}")
         filename = "LABORA_Section_Template_SAMPLE"
 
     else:

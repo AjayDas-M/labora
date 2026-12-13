@@ -37,11 +37,6 @@ def section_context(section, questions) -> dict:
             "description": section.description,
             "subject_name": section.subject.name,
             "subject_code": section.subject.code,
-            "approved_by": section.approved_by.get_full_name() if section.approved_by else "",
-            "approved_at": (
-                timezone.localtime(section.approved_at).strftime("%d-%m-%Y")
-                if section.approved_at else ""
-            ),
         },
         # Flat fields for docxtpl top-level access
         "section_number": section.section_number,
@@ -49,11 +44,6 @@ def section_context(section, questions) -> dict:
         "section_description": section.description,
         "subject_name": section.subject.name,
         "subject_code": section.subject.code,
-        "approved_by": section.approved_by.get_full_name() if section.approved_by else "",
-        "approved_at": (
-            timezone.localtime(section.approved_at).strftime("%d-%m-%Y")
-            if section.approved_at else ""
-        ),
         "questions": q_list,
         "generated_at": timezone.localtime(timezone.now()).strftime("%d-%m-%Y %H:%M"),
     }
@@ -192,12 +182,6 @@ def _build_section_docx_programmatic(ctx) -> bytes:
 
     doc.add_paragraph()
 
-    footer_p = doc.add_paragraph()
-    footer_p.add_run(
-        f"Approved by: {sec.get('approved_by', '')}    "
-        f"Date: {sec.get('approved_at', '')}    "
-        f"Generated: {ctx['generated_at']}"
-    ).italic = True
 
     buf = io.BytesIO()
     doc.save(buf)

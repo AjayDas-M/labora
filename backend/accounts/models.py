@@ -8,6 +8,7 @@ class Department(models.Model):
 
     class Meta:
         ordering = ["name"]
+        db_table = "department"
 
     def __str__(self):
         return f"{self.code} - {self.name}"
@@ -22,6 +23,7 @@ class Batch(models.Model):
     class Meta:
         ordering = ["-name", "department__name"]
         unique_together = [("name", "department")]
+        db_table = "batch"
 
     def __str__(self):
         return f"{self.department.code} - {self.name} (Sem {self.semester})"
@@ -36,8 +38,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT)
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.SET_NULL, related_name="users")
     roll_no = models.CharField(max_length=40, blank=True)
-    semester = models.PositiveSmallIntegerField(null=True, blank=True)
-    batch = models.CharField(max_length=40, blank=True)
+    batch = models.ForeignKey(Batch, null=True, blank=True, on_delete=models.SET_NULL, related_name="users")
 
     @property
     def is_admin_role(self):
@@ -51,6 +52,9 @@ class User(AbstractUser):
     def is_student(self):
         return self.role == self.Role.STUDENT
 
+    class Meta(AbstractUser.Meta):
+        db_table = "user"
+
     def __str__(self):
         name = self.get_full_name() or self.username
         return f"{name} ({self.role})"
@@ -62,17 +66,29 @@ class Subject(models.Model):
     semester = models.PositiveSmallIntegerField(default=1)
     academic_year = models.CharField(max_length=20, blank=True, help_text="e.g. 2026-27")
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="subjects")
-    teachers = models.ManyToManyField(User, related_name="teaching_subjects", blank=True,
-                                      limit_choices_to={"role": User.Role.TEACHER})
-    students = models.ManyToManyField(User, related_name="enrolled_subjects", blank=True,
-                                      limit_choices_to={"role": User.Role.STUDENT})
 
     class Meta:
         ordering = ["semester", "code"]
         unique_together = [("code", "academic_year")]
+        db_table = "subject"
 
     def __str__(self):
         return f"{self.code} - {self.name}"
+
+
+class SubjectMembership(models.Model):
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subject_memberships")
+
+    class Meta:
+        ordering = ["subject", "user"]
+        db_table = "subject_membership"
+        constraints = [
+            models.UniqueConstraint(fields=["subject", "user"], name="unique_subject_membership"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.subject.code}"
 
 
 class CollegeSettings(models.Model):
@@ -109,7 +125,7 @@ class CollegeSettings(models.Model):
             "Optional DOCX template for section question downloads. "
             "Use placeholders: {{ college_name }}, {{ subject_code }}, {{ subject_name }}, "
             "{{ section_number }}, {{ section_title }}, {{ section_description }}, "
-            "{{ approved_by }}, {{ approved_at }}, {{ generated_at }}. "
+            "{{ generated_at }}. "
             "For questions use {% for q in questions %} ... {% endfor %} with "
             "{{ q.question_no }}, {{ q.text }}, {{ q.marks }}."
         ),
@@ -117,6 +133,7 @@ class CollegeSettings(models.Model):
 
     class Meta:
         verbose_name_plural = "College settings"
+        db_table = "college_settings"
 
     def save(self, *args, **kwargs):
         self.pk = 1

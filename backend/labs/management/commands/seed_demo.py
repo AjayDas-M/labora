@@ -1,8 +1,8 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from accounts.models import Batch, CollegeSettings, Department, Subject, User
-from labs.models import ApprovalStatus, Execution, Practical, QuestionSection, SectionQuestion, Submission
+from accounts.models import Batch, CollegeSettings, Department, Subject, SubjectMembership, User
+from labs.models import Execution, Practical, QuestionSection, SectionQuestion, Submission
 
 SUBJECT_DEFS = [
     {
@@ -40,37 +40,37 @@ SUBJECT_DEFS = [
                 "number": 1,
                 "title": "C Fundamentals & I/O Operations",
                 "desc": "Basic syntax, variables, operators, and formatted I/O operations.",
-                "status": ApprovalStatus.APPROVED,
+                "status": "approved",
                 "questions": [
-                    (1, "Write a C program to calculate the area and circumference of a circle given its radius.", 5, ApprovalStatus.APPROVED, ""),
-                    (2, "Demonstrate fundamental data types (int, float, char, double) and their sizes using sizeof operator.", 5, ApprovalStatus.APPROVED, ""),
-                    (3, "Write a C program to swap two numbers using a temporary variable and without using a temporary variable.", 5, ApprovalStatus.APPROVED, ""),
-                    (4, "Explain bitwise operators in C (&, |, ^, ~, <<, >>) with a code example showing bit manipulation.", 10, ApprovalStatus.APPROVED, ""),
-                    (5, "Write a C program that converts temperature from Celsius to Fahrenheit and vice versa based on user selection.", 5, ApprovalStatus.APPROVED, ""),
+                    (1, "Write a C program to calculate the area and circumference of a circle given its radius.", 5, "approved", ""),
+                    (2, "Demonstrate fundamental data types (int, float, char, double) and their sizes using sizeof operator.", 5, "approved", ""),
+                    (3, "Write a C program to swap two numbers using a temporary variable and without using a temporary variable.", 5, "approved", ""),
+                    (4, "Explain bitwise operators in C (&, |, ^, ~, <<, >>) with a code example showing bit manipulation.", 10, "approved", ""),
+                    (5, "Write a C program that converts temperature from Celsius to Fahrenheit and vice versa based on user selection.", 5, "approved", ""),
                 ],
             },
             {
                 "number": 2,
                 "title": "Control Structures & Looping",
                 "desc": "Conditional statements, switch-case, and iterative structures.",
-                "status": ApprovalStatus.PENDING,
+                "status": "pending",
                 "questions": [
-                    (1, "Write a C program to find the largest among three numbers using nested if-else statements.", 5, ApprovalStatus.APPROVED, ""),
-                    (2, "Implement a simple menu-driven calculator using switch-case supporting +, -, *, /, and % operations.", 10, ApprovalStatus.APPROVED, ""),
-                    (3, "Write a C program to check whether a given integer is a palindrome number.", 5, ApprovalStatus.APPROVED, ""),
-                    (4, "Write a C program to print Pascal's triangle up to N rows using nested loops.", 10, ApprovalStatus.PENDING, ""),
+                    (1, "Write a C program to find the largest among three numbers using nested if-else statements.", 5, "approved", ""),
+                    (2, "Implement a simple menu-driven calculator using switch-case supporting +, -, *, /, and % operations.", 10, "approved", ""),
+                    (3, "Write a C program to check whether a given integer is a palindrome number.", 5, "approved", ""),
+                    (4, "Write a C program to print Pascal's triangle up to N rows using nested loops.", 10, "pending", ""),
                 ],
             },
             {
                 "number": 3,
                 "title": "Pointers, Arrays & Functions",
                 "desc": "Modular programming, call by value vs reference, and recursive problem solving.",
-                "status": ApprovalStatus.REJECTED,
+                "status": "rejected",
                 "rejection_reason": "Question 2 needs revised marks allocation and updated problem statement.",
                 "questions": [
-                    (1, "Write a recursive function to compute the Nth Fibonacci number and analyze its time complexity.", 10, ApprovalStatus.APPROVED, ""),
-                    (2, "Demonstrate pointer arithmetic and passing arrays to functions using pointers.", 5, ApprovalStatus.REJECTED, "Clarify the expected output format and edge cases."),
-                    (3, "Write a function to compute GCD of two numbers using the Euclidean algorithm.", 5, ApprovalStatus.APPROVED, ""),
+                    (1, "Write a recursive function to compute the Nth Fibonacci number and analyze its time complexity.", 10, "approved", ""),
+                    (2, "Demonstrate pointer arithmetic and passing arrays to functions using pointers.", 5, "rejected", "Clarify the expected output format and edge cases."),
+                    (3, "Write a function to compute GCD of two numbers using the Euclidean algorithm.", 5, "approved", ""),
                 ],
             },
         ],
@@ -110,11 +110,11 @@ SUBJECT_DEFS = [
                 "number": 1,
                 "title": "Java Object-Oriented Fundamentals",
                 "desc": "Classes, constructors, static members, and packages in Java.",
-                "status": ApprovalStatus.APPROVED,
+                "status": "approved",
                 "questions": [
-                    (1, "Explain class and object concepts in Java with an example demonstrating instance variables and methods.", 5, ApprovalStatus.APPROVED, ""),
-                    (2, "Demonstrate constructor overloading and the use of 'this' keyword.", 5, ApprovalStatus.APPROVED, ""),
-                    (3, "Write a Java program showing interface implementation and runtime polymorphism.", 10, ApprovalStatus.APPROVED, ""),
+                    (1, "Explain class and object concepts in Java with an example demonstrating instance variables and methods.", 5, "approved", ""),
+                    (2, "Demonstrate constructor overloading and the use of 'this' keyword.", 5, "approved", ""),
+                    (3, "Write a Java program showing interface implementation and runtime polymorphism.", 10, "approved", ""),
                 ],
             },
         ],
@@ -154,11 +154,11 @@ SUBJECT_DEFS = [
                 "number": 1,
                 "title": "Python Essentials & Data Structures",
                 "desc": "Lists, tuples, dictionaries, comprehensions, and built-in functions.",
-                "status": ApprovalStatus.APPROVED,
+                "status": "approved",
                 "questions": [
-                    (1, "Explain dictionary comprehension and list comprehension in Python with code examples.", 5, ApprovalStatus.APPROVED, ""),
-                    (2, "Write a Python program to sort a list of tuples by the second element using a lambda function.", 5, ApprovalStatus.APPROVED, ""),
-                    (3, "Demonstrate exception handling using try, except, else, and finally blocks in Python.", 10, ApprovalStatus.APPROVED, ""),
+                    (1, "Explain dictionary comprehension and list comprehension in Python with code examples.", 5, "approved", ""),
+                    (2, "Write a Python program to sort a list of tuples by the second element using a lambda function.", 5, "approved", ""),
+                    (3, "Demonstrate exception handling using try, except, else, and finally blocks in Python.", 10, "approved", ""),
                 ],
             },
         ],
@@ -184,7 +184,7 @@ class Command(BaseCommand):
             cs.save()
 
         dept, _ = Department.objects.get_or_create(code="MCA", defaults={"name": "Computer Applications"})
-        Batch.objects.get_or_create(name="2025-27", department=dept, defaults={"semester": 1})
+        batch, _ = Batch.objects.get_or_create(name="2025-27", department=dept, defaults={"semester": 1})
 
         def mk(username, role, pw, **extra):
             u, created = User.objects.get_or_create(username=username, defaults={"role": role, "department": dept, **extra})
@@ -199,7 +199,7 @@ class Command(BaseCommand):
         teacher = mk("teacher", User.Role.TEACHER, "teacher123", first_name="Anitha", last_name="R")
         students = [
             mk(f"student{i}", User.Role.STUDENT, "student123", first_name="Student", last_name=chr(64 + i),
-               roll_no=f"MCA{i:03d}", batch="2025-27", semester=1)
+               roll_no=f"MCA{i:03d}", batch=batch)
             for i in range(1, 5)
         ]
         primary_student = students[0]
@@ -211,8 +211,9 @@ class Command(BaseCommand):
                 code=s_def["code"], academic_year="2026-27",
                 defaults={"name": s_def["name"], "semester": 1, "department": dept}
             )
-            subj.teachers.add(teacher)
-            subj.students.add(*students)
+            SubjectMembership.objects.get_or_create(subject=subj, user=teacher)
+            for student in students:
+                SubjectMembership.objects.get_or_create(subject=subj, user=student)
 
             # Clean up practicals and sections that are not part of current definition
             valid_exp_nos = [p_def["experiment_no"] for p_def in s_def["practicals"]]
@@ -272,23 +273,15 @@ class Command(BaseCommand):
                         "title": sec_def["title"],
                         "description": sec_def["desc"],
                         "created_by": teacher,
-                        "status": sec_def["status"],
-                        "approved_by": teacher if sec_def["status"] == ApprovalStatus.APPROVED else None,
-                        "approved_at": now if sec_def["status"] == ApprovalStatus.APPROVED else None,
-                        "rejection_reason": sec_def.get("rejection_reason", ""),
                     }
                 )
                 for q_item in sec_def.get("questions", []):
-                    q_no, text, marks, q_status, reason = q_item
+                    q_no, text, marks, *_ = q_item
                     SectionQuestion.objects.update_or_create(
                         section=sec, question_no=q_no,
                         defaults={
                             "text": text,
                             "marks": marks,
-                            "status": q_status,
-                            "approved_by": teacher if q_status == ApprovalStatus.APPROVED else None,
-                            "approved_at": now if q_status == ApprovalStatus.APPROVED else None,
-                            "rejection_reason": reason,
                         }
                     )
 

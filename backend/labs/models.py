@@ -28,9 +28,34 @@ class Practical(models.Model):
     class Meta:
         ordering = ["subject", "experiment_no"]
         unique_together = [("subject", "experiment_no")]
+        db_table = "practical"
 
     def __str__(self):
         return f"{self.subject.code} Exp {self.experiment_no}: {self.title}"
+
+
+class PracticalTestCase(models.Model):
+    practical = models.ForeignKey(Practical, on_delete=models.CASCADE, related_name="test_cases")
+    test_case_no = models.PositiveIntegerField()
+    input_data = models.TextField(blank=True)
+    expected_output = models.TextField(blank=True)
+    is_hidden = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["practical", "test_case_no"]
+        db_table = "practical_test_case"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["practical", "test_case_no"],
+                name="unique_practical_test_case_no",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.practical} - Test Case {self.test_case_no}"
 
 
 class Submission(models.Model):
@@ -59,6 +84,7 @@ class Submission(models.Model):
     class Meta:
         unique_together = [("practical", "student")]
         ordering = ["practical", "student__roll_no", "student__username"]
+        db_table = "submission"
 
     @property
     def is_locked(self):
@@ -66,6 +92,14 @@ class Submission(models.Model):
 
     def __str__(self):
         return f"{self.student} - {self.practical}"
+
+    def clean(self):
+        super().clean()
+        if self.record_execution_id and self.record_execution.submission_id != self.pk:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({
+                "record_execution": "The selected execution must belong to this submission.",
+            })
 
 
 class CodeVersion(models.Model):
@@ -83,6 +117,7 @@ class CodeVersion(models.Model):
     class Meta:
         ordering = ["submission", "number"]
         unique_together = [("submission", "number")]
+        db_table = "code_version"
 
 
 class ActivityEvent(models.Model):
@@ -110,10 +145,18 @@ class ActivityEvent(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+        db_table = "activity_log"
 
 
 class Execution(models.Model):
     submission = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="executions")
+    test_case = models.ForeignKey(
+        "PracticalTestCase",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="executions",
+    )
     code = models.TextField()
     stdin = models.TextField(blank=True)
     stdout = models.TextField(blank=True)
@@ -126,6 +169,7 @@ class Execution(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+        db_table = "code_execution"
 
     @property
     def succeeded(self):
@@ -135,12 +179,6 @@ class Execution(models.Model):
 # ---------------------------------------------------------------------------
 # Section-wise Question Management
 # ---------------------------------------------------------------------------
-class ApprovalStatus(models.TextChoices):
-    PENDING = "pending", "Pending"
-    APPROVED = "approved", "Approved"
-    REJECTED = "rejected", "Rejected"
-
-
 class QuestionSection(models.Model):
     """A named section (e.g. 'Section 1') belonging to a subject."""
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name="question_sections")
@@ -154,30 +192,13 @@ class QuestionSection(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    # Section-level approval (independent of question-level approval)
-    status = models.CharField(
-        max_length=10, choices=ApprovalStatus.choices, default=ApprovalStatus.PENDING
-    )
-    approved_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="approved_sections"
-    )
-    approved_at = models.DateTimeField(null=True, blank=True)
-    rejection_reason = models.TextField(blank=True)
-
     class Meta:
         ordering = ["subject", "section_number"]
         unique_together = [("subject", "section_number")]
+        db_table = "question_section"
 
     def __str__(self):
         return f"{self.subject.code} – Section {self.section_number}: {self.title}"
-
-    @property
-    def all_questions_approved(self):
-        """True only when every question in this section is individually approved."""
-        qs = self.questions.all()
-        return qs.exists() and not qs.exclude(status=ApprovalStatus.APPROVED).exists()
-
 
 class SectionQuestion(models.Model):
     """An individual question inside a QuestionSection."""
@@ -186,22 +207,13 @@ class SectionQuestion(models.Model):
     text = models.TextField(help_text="Question body shown to students.")
     marks = models.PositiveIntegerField(default=0, blank=True)
 
-    # Individual question approval
-    status = models.CharField(
-        max_length=10, choices=ApprovalStatus.choices, default=ApprovalStatus.PENDING
-    )
-    approved_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="approved_questions"
-    )
-    approved_at = models.DateTimeField(null=True, blank=True)
-    rejection_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["section", "question_no"]
         unique_together = [("section", "question_no")]
+        db_table = "section_question"
 
     def __str__(self):
         return f"{self.section} – Q{self.question_no}"
