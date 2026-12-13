@@ -1,4 +1,0 @@
-amina
-    -student dashboard
-
-devika
