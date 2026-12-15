@@ -1,73 +1,89 @@
-# LABORA 
+# LABORA
 
-LABORA is a role-based programming laboratory management and automated lab record generation platform built with **Django**, **Django REST Framework**, **JWT authentication**, and integrated web portals for **Admin**, **Faculty**, and **Student** users.
+LABORA is a role-based programming laboratory management and automated lab record generation platform built with **Django 5**, **Django REST Framework**, **JWT authentication**, **PostgreSQL**, and integrated web portals for **Admin**, **Faculty**, and **Student** users.
 
 ---
 
 ## Key Features
 
-### Admin (`/portal/admin/`)
-- **Institution Overview:** Live KPIs (academic years/batches, students, faculty, classrooms & subjects, practicals), classroom & subject overview table, and recent platform activity timeline.
-- **Academic Structure:** Manage programmes (`Department`), academic batches (`Batch`), subjects (`Subject`), and faculty allocations.
-- **Course Lab Record Templates:** Upload and manage per-programme Word (`.docx`) templates with Jinja2 placeholders, or download the starter sample template.
-- **User Management & Bulk Import:** Add, edit, activate/deactivate, and monitor faculty and students (with detailed submission/review drawers), plus `.xlsx` / `.csv` bulk import with row-by-row validation preview.
+### Admin Portal (`/portal/admin/`)
+- **Institution Overview & Analytics:** Live PostgreSQL-backed KPI cards (`academic_year`, `batch`, and `semester` filters), Subject Overview table, department/batch reports (`/api/admin/reports/`), and recent platform activity timeline (`/api/admin/activity/`).
+- **Academic Structure (Semester 1–10):** Manage programmes (`Department`), academic batches (`Batch` with Semester 1–10 dropdowns, validation, promotion, and student assignment guards), subjects (`Subject`), and faculty allocations (`SubjectMembership`).
+- **Course Lab & Section Record Templates:** Upload, download, or replace `.docx` Jinja2 record/section templates and institution logos on `CollegeSettings` (with file-type/size/image verification), or download starter sample templates.
+- **User Management & Bulk Import:** Create, edit, activate/deactivate, delete, and inspect faculty/student profiles (including submission and review drawers), resend activation invitations, and bulk import users via `.xlsx` / `.csv` with row-by-row validation preview.
+- **Security & Governance:** Self-role-change and self-deactivation protection, case-insensitive duplicate guards, `pbkdf2_` password hashing, and audit logging via Django's `LogEntry`.
 
-### Faculty (`/portal/faculty/`)
-- **Classroom Management:** Create classrooms (`name`, `course_code`, `programme`, `subject_name`, `batch`) with auto-generated unique join codes (`join_code`).
-- **Student Enrollment:** Add existing students (search/select or by roll number/email), create new student accounts, remove students from a classroom, or bulk import students via `.xlsx` / `.csv` using the downloadable Excel template and validation preview.
-- **Practical Builder:** Create drafts, preview student view, edit, and publish practicals with experiment numbers, 5 languages (`Python`, `Java`, `C`, `C++`, `JavaScript`), problem statements, constraints, sample I/O, starter code, expected code structure, execution limits, visible & hidden test cases, deadlines, max marks, and evaluation criteria.
-- **Submission Review & Activity Monitoring:** Filter submissions, inspect source code and test results, view recorded student workspace activity timelines (paste/copy/cut/focus/shortcut events and review indicators), approve with marks/result, or request changes with feedback.
+### Faculty Portal (`/portal/faculty/`) & Question Portal (`/question-portal/`)
+- **Subject / Classroom Management:** View assigned subjects with join codes, manage student rosters (search/add existing students, create & invite students, remove students, or bulk import via Excel/CSV), and manage department record templates.
+- **Practical Builder:** Create, preview, edit, and publish practicals across 5 languages (**C**, **C++**, **Java**, **Python**, **JavaScript**) with experiment numbers, problem statements, sample input, starter code, deadlines, and visible/hidden test cases (`PracticalTestCase`).
+- **Submission Review & Integrity Monitoring:** Inspect student source code, execution outputs, test-case pass results, workspace activity indicators (copy/paste/cut/focus/shortcut events), approve submissions, request corrections, or generate optional AI review summaries.
+- **Section Question Bank (`/question-portal/`):** Create and manage section-wise question banks per subject and export them as **PDF** or **Word (`.docx`)**.
 
-### Student (`/portal/student/`)
-- **Assigned Classrooms Dashboard:** Displays only the classrooms to which the student has been assigned; classrooms added or removed by faculty reflect automatically.
-- **Published Practicals & Workspace:** Search and filter practicals by completion and approval status, view problem details and visible sample tests, write code in the editor, run programs with custom `stdin` or against visible test cases, save versions, and submit for evaluation (evaluated against both visible and hidden test cases).
-- **Activity & Paste Restrictions:** Restricted mode blocks external paste/drag-and-drop and records workspace activity metadata to the backend.
-- **Approved-Only Lab Record Generation:** Preview and download lab records in **PDF** (with custom experiment selection and `pypdf` page range selection) or **Word (`.docx`)** (using the uploaded programme template or built-in layout). Unapproved practicals cannot be downloaded.
+### Student Portal (`/portal/student/`)
+- **Enrolled Subjects & Practicals:** View assigned subjects (with semester details) and published practicals filtered by completion/approval status.
+- **Interactive Coding Workspace:** Edit code with automatic version history (`CodeVersion`), run against custom `stdin` or visible test cases, record workspace integrity telemetry (`ActivityEvent`), and submit verified runs for review.
+- **Approved-Only Lab Record Export:** Preview and download approved practical records as **PDF** (with experiment range & `pypdf` page-range slicing) or **Word (`.docx`)** rendered from Admin-configured templates or built-in layouts.
+
+---
+
+## Database Architecture (PostgreSQL)
+
+Admin, Faculty, and Student modules share a single **PostgreSQL** database (`labora`) built around the approved **14-table ER diagram** (plus Django's standard auth junction tables):
+
+- **`accounts` (6 domain tables):** `accounts_department`, `accounts_batch`, `accounts_user`, `accounts_subject`, `accounts_subject_membership`, `accounts_collegesettings`
+- **`labs` (8 domain tables):** `labs_practical`, `labs_practicaltestcase`, `labs_submission`, `labs_codeversion`, `labs_execution`, `labs_activityevent`, `labs_questionsection`, `labs_sectionquestion`
+- **Database Constraints:** PostgreSQL `CheckConstraint`s enforce `1 <= semester <= 10` on `Batch` and `Subject`, alongside case-insensitive / partial `UniqueConstraint`s on `Department` (`code`, `name`), `Batch` (`department`, `name`), `Subject` (`code`, `academic_year`), and `User` (`username`, non-empty `email`, student `roll_no`).
 
 ---
 
 ## Prerequisites
 
-- **Python 3.12+** (a pre-configured virtual environment exists at `backend/venv/`)
-- Optional for local code execution (`CODE_EXECUTOR=local`):
-  - **Python** (built-in via `sys.executable`)
-  - **Node.js** (`node`) for JavaScript
+- **Python 3.12+** (local virtual environment at `.venv/`)
+- **PostgreSQL 14+** (running and accessible via settings in `.env`)
+- Optional for local code execution (`CODE_EXECUTOR=local` in development):
+  - **Python** (`sys.executable`)
+  - **Node.js** (`node`) for JavaScript and frontend script checks
   - **JDK** (`javac` / `java`) for Java
   - **GCC / G++** (`gcc` / `g++`) for C / C++
-- Production code execution supports **Judge0** (`CODE_EXECUTOR=judge0`).
+- Production code execution supports sandboxed **Judge0** (`CODE_EXECUTOR=judge0`).
 
 ---
 
-## Quick Start (Windows / PowerShell)
+## Quick Start
 
-1. Navigate to the `backend` directory:
-   ```powershell
-   cd backend
-   ```
+### 1. Configure Environment
+Copy `.env.example` to `.env` at the repository root and set your PostgreSQL credentials (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`) and `DJANGO_SECRET_KEY`.
 
-2. Activate the backend virtual environment (ensure no outer `venv` is active first):
-   ```powershell
-   .\venv\Scripts\Activate.ps1
-   ```
-   *(If setting up a fresh virtual environment from scratch:)*
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
+Ensure the target PostgreSQL database exists (for example, `labora`).
 
-3. Apply database migrations and seed demo data:
-   ```powershell
-   python manage.py migrate
-   python manage.py seed_demo
-   ```
+### 2. Activate Virtual Environment & Install Dependencies
 
-4. Start the Django server:
-   ```powershell
-   python manage.py runserver 8000
-   ```
+**macOS / Linux (`zsh` / `bash`):**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-5. Open **`http://127.0.0.1:8000/`** in your browser.
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 3. Apply Migrations & Seed Demo Data
+```bash
+python manage.py migrate
+python manage.py seed_demo
+```
+
+### 4. Start the Server
+```bash
+python manage.py runserver 127.0.0.1:8000
+```
+
+Open **`http://127.0.0.1:8000/`** in your browser.
 
 ---
 
@@ -77,93 +93,103 @@ LABORA is a role-based programming laboratory management and automated lab recor
 |---|---|---|---|
 | **Admin** | `admin` | `admin123` | `/portal/admin/` |
 | **Faculty** | `teacher` | `teacher123` | `/portal/faculty/` |
-| **Student** | `student1` (also `student2`–`student10`) | `student123` | `/portal/student/` |
+| **Student** | `student1` (also `student2`–`student4`) | `student123` | `/portal/student/` |
 
 ---
 
-## Configuration (`backend/.env`)
+## Environment Configuration (`.env`)
 
-Copy `backend/.env.example` to `backend/.env` to customize settings:
+Key variables defined in `.env.example`:
 
-- `CODE_EXECUTOR`: `local` (development) or `judge0` (production)
-- `JUDGE0_URL`, `JUDGE0_API_KEY`, `JUDGE0_RAPIDAPI_HOST`: Judge0 endpoint and credentials
-- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`: PostgreSQL settings (uses SQLite `backend/db.sqlite3` when `POSTGRES_DB` is unset)
-- `LABORA_SECURE_BROWSER_KEY`: Shared HMAC key for LABORA Secure Browser verification
-- `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`: Optional teacher-side submission summary AI integration
+- `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `TIME_ZONE`
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_CONN_MAX_AGE` *(PostgreSQL connection settings)*
+- `CODE_EXECUTOR`: `judge0` (production) or `local` (development only)
+- `JUDGE0_URL`, `JUDGE0_API_KEY`, `JUDGE0_RAPIDAPI_HOST`, `JUDGE0_LANG_C`, `JUDGE0_LANG_JAVA`, `JUDGE0_LANG_PYTHON`, `EXECUTION_TIMEOUT_SECONDS`, `RUN_RATE`
+- `LABORA_SECURE_BROWSER_KEY`, `LABORA_SECURE_BROWSER_MAX_SKEW`
+- `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` *(optional OpenAI-compatible AI review summary)*
+- `INDICATOR_LARGE_INSERT_CHARS`, `INDICATOR_LATE_CHANGE_MINUTES`, `INDICATOR_LATE_CHANGE_RATIO`
+- `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `LABORA_EMAIL_HOST_USER`, `LABORA_EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`
 
 ---
 
-## Running Tests
+## Running Checks & Tests
 
-From the `backend` directory (with `backend\venv` active):
+With `.venv` active (requires a running PostgreSQL instance for the test database):
 
-```powershell
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
 python manage.py test accounts labs -v 2
 ```
 
 ---
 
 ## Project Structure
-## Project Structure
 
 ```text
-labora/
+labora-Devika/
 │
-├── accounts/                         # User management, authentication and roles
+├── accounts/                              # Auth, RBAC, Admin APIs, programmes, batches, subjects, users
 │   ├── migrations/
+│   │   ├── 0001_initial.py
+│   │   ├── 0002_collegesettings_templates.py
+│   │   ├── 0003_batch.py
+│   │   ├── 0004_department_record_template_and_more.py
+│   │   ├── 0005_user_activation_token_user_activation_token_expires_and_more.py
+│   │   ├── 0006_remove_subject_students_remove_subject_teachers_and_more.py
+│   │   ├── 0007_alter_user_batch.py
+│   │   ├── 0008_align_erd.py
+│   │   └── 0009_n03_constraints.py
 │   ├── admin.py
 │   ├── apps.py
-│   ├── excel_utils.py
-│   ├── models.py
-│   ├── permissions.py
+│   ├── excel_utils.py                     # CSV/XLSX parser and import templates
+│   ├── models.py                          # Department, Batch, User, SubjectMembership, Subject, CollegeSettings
+│   ├── permissions.py                     # Role & active-account DRF permissions
 │   ├── serializers.py
 │   ├── tests.py
 │   └── views.py
 │
 ├── archive/
 │   └── design/
-│       └── completeDemo.html         # Archived UI design reference
+│       └── completeDemo.html              # Archived UI reference
 │
-├── labora/                           # Django project configuration
-│   ├── __init__.py
+├── labora/                                # Django project configuration
 │   ├── asgi.py
-│   ├── settings.py
-│   ├── urls.py
+│   ├── settings.py                        # PostgreSQL, JWT, static/media, executor & mail settings
+│   ├── urls.py                            # API + portal routes
 │   └── wsgi.py
 │
-├── labs/                             # Programming labs and practical management
+├── labs/                                  # Practicals, workspace execution, reviews, reports & record export
 │   ├── management/
 │   │   └── commands/
 │   │       └── seed_demo.py
 │   ├── migrations/
-│   ├── static/
-│   │   └── labs/
-│   │       ├── api.js
-│   │       └── logo.png
+│   │   ├── 0001_initial.py
+│   │   ├── 0002_questionsection_sectionquestion.py
+│   │   ├── 0003_practicaltestcase_alter_practical_options_and_more.py
+│   │   ├── 0004_remove_classroom_students_remove_classroom_teachers_and_more.py
+│   │   └── 0005_align_erd.py
 │   ├── admin.py
 │   ├── ai_review.py
 │   ├── apps.py
 │   ├── executor.py
 │   ├── indicators.py
-│   ├── models.py
-│   ├── records.py
-│   ├── section_records.py
+│   ├── models.py                          # Practical, PracticalTestCase, Submission, CodeVersion, ActivityEvent, Execution, QuestionSection, SectionQuestion
+│   ├── records.py                         # Lab record PDF/DOCX builder
+│   ├── section_records.py                 # Question section PDF/DOCX builder
 │   ├── secure_browser.py
 │   ├── serializers.py
 │   ├── tests.py
 │   └── views.py
 │
-├── media/                            # Uploaded programme record templates
-│   └── templates/
-│       └── programme/
-│           ├── mca_tpl.docx
-│           ├── mca_tpl_HfeNUtw.docx
-│           └── mca_tpl_KGZnE9l.docx
+├── media/                                 # Uploaded logos and DOCX templates
 │
-├── static/                           # Root-level static assets
+├── static/
 │   └── labs/
+│       ├── api.js                         # Shared JWT auth, API client & UI helpers
+│       └── logo.png
 │
-├── templates/                        # Django HTML templates
+├── templates/
 │   └── labs/
 │       ├── activate.html
 │       ├── admin_portal.html
@@ -176,24 +202,9 @@ labora/
 │       ├── section_questions.html
 │       └── student_portal.html
 │
-├── .env.example                      # Environment configuration template
-├── .gitignore                        # Git ignore rules
-├── manage.py                         # Django management entry point
-├── README.md                         # Project documentation
-└── requirements.txt                  # Python dependencies
+├── .env.example
+├── .gitignore
+├── manage.py
+├── README.md
+└── requirements.txt
 ```
-
-### Directory Descriptions
-
-- **`accounts/`** – Handles authentication, user roles, programmes, departments, batches, subjects, and bulk user management.
-- **`labs/`** – Handles classrooms, practicals, test cases, code execution, submissions, activity monitoring, and laboratory record generation.
-- **`labora/`** – Contains Django project settings, URL routing, ASGI, and WSGI configuration.
-- **`templates/`** – Contains Admin, Faculty, Student, login, activation, and password recovery HTML pages.
-- **`static/`** – Contains root-level frontend static assets.
-- **`media/`** – Stores uploaded programme-specific Word laboratory record templates.
-- **`archive/`** – Contains archived design references.
-- **`manage.py`** – Django command-line management entry point.
-- **`requirements.txt`** – Python package dependencies.
-- **`.env.example`** – Sample environment configuration.
-
-    
