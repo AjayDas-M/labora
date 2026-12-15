@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 
+from django.contrib.admin.models import LogEntry
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -18,9 +19,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from accounts.excel_utils import SpreadsheetError, build_student_import_template_xlsx, parse_spreadsheet
-from accounts.models import Batch, Department, Subject, SubjectAssignment, User
+from accounts.models import Batch, Department, Subject, SubjectMembership, User
 from accounts.permissions import IsAdminRole, IsStudent, IsTeacherOrAdmin
 from accounts.serializers import split_full_name
+from accounts.views import _parse_int, _parse_semester, _send_invitation_email, paginate_collection
 
 from . import records, section_records
 from .ai_review import AIUnavailable, ai_enabled, summarize_submission
@@ -28,19 +30,17 @@ from .executor import ExecutorError, evaluate_test_cases, run_code
 from .indicators import compute_indicators
 from .models import (
     ActivityEvent,
-    ApprovalStatus,
-    Classroom,
-    ClassroomAssignment,
     CodeVersion,
     Execution,
     Practical,
+    PracticalTestCase,
     QuestionSection,
     SectionQuestion,
     Submission,
 )
 from .secure_browser import is_secure_browser_request
 from .serializers import (
-    ClassroomSerializer,
+    ClassroomSubjectSerializer,
     EventSerializer,
     ExecutionSerializer,
     PracticalSerializer,
@@ -49,6 +49,7 @@ from .serializers import (
     StudentPracticalSerializer,
     SubmissionSerializer,
     VersionSerializer,
+    compute_submission_test_results,
 )
 
 MAX_CODE_CHARS = 100_000
@@ -63,16 +64,11 @@ class RunThrottle(UserRateThrottle):
 # helpers
 # ---------------------------------------------------------------------------
 def teacher_can_access_subject(user, subject: Subject) -> bool:
-    return bool(subject and (user.is_admin_role or subject.teachers.filter(pk=user.pk).exists()))
-
-
-def teacher_can_access_classroom(user, classroom: Classroom) -> bool:
     return bool(
-        classroom
+        subject
         and (
             user.is_admin_role
-            or classroom.created_by_id == user.id
-            or classroom.teachers.filter(pk=user.pk).exists()
+            or SubjectMembership.objects.filter(subject=subject, user=user).exists()
         )
     )
 
@@ -80,29 +76,26 @@ def teacher_can_access_classroom(user, classroom: Classroom) -> bool:
 def teacher_can_access_practical(user, practical: Practical) -> bool:
     if user.is_admin_role:
         return True
-    if practical.classroom and teacher_can_access_classroom(user, practical.classroom):
-        return True
     if practical.subject and teacher_can_access_subject(user, practical.subject):
         return True
     return False
 
 
 def student_can_access_practical(user, practical: Practical) -> bool:
-    if practical.classroom and practical.classroom.students.filter(pk=user.pk).exists():
-        return True
-    if practical.subject and practical.subject.students.filter(pk=user.pk).exists():
-        return True
-    return False
+    return bool(
+        practical.subject
+        and SubjectMembership.objects.filter(subject=practical.subject, user=user).exists()
+    )
 
 
 def get_student_practical(request, practical_id) -> Practical:
     p = get_object_or_404(
-        Practical.objects.select_related("subject", "classroom"),
+        Practical.objects.select_related("subject"),
         pk=practical_id,
         is_published=True,
     )
     if not student_can_access_practical(request.user, p):
-        raise PermissionDenied("You are not enrolled in this classroom or subject.")
+        raise PermissionDenied("You are not enrolled in this subject.")
     if p.require_secure_browser and not is_secure_browser_request(request):
         raise PermissionDenied(
             {
@@ -117,24 +110,17 @@ def get_submission(request, practical) -> Submission:
     sub, _ = Submission.objects.get_or_create(
         practical=practical,
         student=request.user,
-        defaults={
-            "code": practical.starter_code,
-            "classroom": practical.classroom,
-            "practical_title_snapshot": f"Exp {practical.experiment_no} · {practical.title}",
-        },
+        defaults={"code": practical.starter_code},
     )
-    if practical.classroom and sub.classroom_id != practical.classroom_id:
-        sub.classroom = practical.classroom
-        sub.save(update_fields=["classroom"])
     return sub
 
 
-def add_version(sub: Submission, code: str, reason: str):
+def add_version(sub: Submission, code: str):
     last = sub.versions.order_by("-number").first()
     if last and last.code == code:
         return last
     return CodeVersion.objects.create(
-        submission=sub, number=(last.number + 1 if last else 1), code=code, reason=reason
+        submission=sub, number=(last.number + 1 if last else 1), code=code
     )
 
 
@@ -162,13 +148,13 @@ def _classroom_student_dict(st: User) -> dict:
         "full_name": st.get_full_name() or st.username,
         "email": st.email,
         "roll_no": st.roll_no,
-        "batch": st.batch,
+        "batch": st.batch.name if st.batch else "",
         "programme_code": st.department.code if st.department else "",
         "is_active": st.is_active,
     }
 
 
-def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
+def _parse_classroom_sheet_rows(rows: list[list[str]], subject: Subject):
     if not rows:
         return {"error": "The file has no rows.", "rows": []}
 
@@ -186,9 +172,7 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
     c_user = col("Username")
     c_reg = col("Register Number")
     c_prog = col("Programme")
-    c_code = col("Room Code")
 
-    # Fallback aliases for slightly varied header names
     if c_name < 0:
         c_name = next((i for i, h in enumerate(hdr_lower) if "name" in h), -1)
     if c_email < 0:
@@ -212,7 +196,8 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
         u.roll_no.upper(): u
         for u in User.objects.filter(role=User.Role.STUDENT).exclude(roll_no="").select_related("department")
     }
-    enrolled_ids = set(classroom.students.values_list("id", flat=True))
+    enrolled_ids = set(subject.students.values_list("id", flat=True))
+    dept_code = subject.department.code if subject.department else ""
 
     seen_email, seen_user, seen_reg = {}, {}, {}
     out = []
@@ -225,8 +210,7 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
         uname = (cell(c_user) or email).lower()
         reg = cell(c_reg).upper()
         prog = cell(c_prog)
-        rcode = cell(c_code).upper()
-        if not any([name, email, uname, reg, prog, rcode]):
+        if not any([name, email, uname, reg, prog]):
             continue
 
         errs = []
@@ -240,12 +224,9 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
             errs.append("Username needs 3+ characters and no spaces")
         if not reg:
             errs.append("Register Number is missing")
-        if prog and classroom.programme_code and prog.lower() != classroom.programme_code.lower():
-            errs.append(f"Programme {prog} does not match classroom programme {classroom.programme_code}")
-        if rcode and rcode != classroom.join_code:
-            errs.append(f'Room Code "{rcode}" does not match this classroom')
+        if prog and dept_code and prog.lower() != dept_code.lower():
+            errs.append(f"Programme {prog} does not match subject programme {dept_code}")
 
-        # Check existing users vs duplicates
         matched_user = None
         action_status = "new"
         u_email = existing_emails.get(email)
@@ -260,7 +241,7 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
             if not u.is_student:
                 errs.append("This email/username belongs to a non-student account")
             elif u.id in enrolled_ids:
-                errs.append("Already enrolled in this classroom")
+                errs.append("Already enrolled in this subject")
             else:
                 matched_user = u
                 action_status = "enroll_existing"
@@ -283,8 +264,8 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
             "email": email,
             "username": uname,
             "roll_no": reg,
-            "programme": classroom.programme_code or (classroom.programme.code if classroom.programme else ""),
-            "classroom_name": classroom.name,
+            "programme": dept_code,
+            "classroom_name": subject.name,
             "action": action_status,
             "existing_user_id": matched_user.id if matched_user else None,
             "ok": len(errs) == 0,
@@ -297,42 +278,35 @@ def _parse_classroom_sheet_rows(rows: list[list[str]], classroom: Classroom):
 
 
 class ClassroomViewSet(viewsets.ModelViewSet):
-    serializer_class = ClassroomSerializer
+    """Subject-backed compatibility ViewSet preserving Faculty/Student classroom workflows."""
+
+    serializer_class = ClassroomSubjectSerializer
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsTeacherOrAdmin()]
+        return [IsAuthenticated()]
+
     def get_queryset(self):
         u = self.request.user
-        qs = Classroom.objects.select_related("programme", "subject", "created_by").prefetch_related("teachers", "students")
+        qs = Subject.objects.select_related("department").prefetch_related("memberships__user", "practicals")
         if u.is_admin_role:
             return qs
-        if u.is_teacher:
-            return qs.filter(Q(teachers=u) | Q(created_by=u)).distinct()
-        return qs.filter(students=u).distinct()
+        return qs.filter(memberships__user=u).distinct()
 
-    def _require_manage(self, classroom: Classroom):
-        if self.request.user.is_student or not teacher_can_access_classroom(self.request.user, classroom):
-            raise PermissionDenied("You do not have permission to manage this classroom.")
+    def _require_manage(self, subject: Subject):
+        if self.request.user.is_student or not teacher_can_access_subject(self.request.user, subject):
+            raise PermissionDenied("You do not have permission to manage this subject.")
 
     def perform_create(self, serializer):
         u = self.request.user
         if u.is_student:
             raise PermissionDenied("Students cannot create classrooms.")
-        code = serializer.validated_data["course_code"]
-        prog = serializer.validated_data.get("programme")
-        subject = serializer.validated_data.get("subject")
-        if not subject:
-            subj_qs = Subject.objects.filter(code__iexact=code)
-            if prog:
-                subj_qs = subj_qs.filter(department=prog)
-            subject = subj_qs.first()
-        room = serializer.save(
-            created_by=u,
-            join_code=Classroom.generate_join_code(),
-            subject=subject,
-        )
+        subject = serializer.save()
         if u.is_teacher:
-            room.add_teacher(u)
+            subject.add_teacher(u)
 
     def perform_update(self, serializer):
         self._require_manage(serializer.instance)
@@ -344,18 +318,25 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def students(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
-        rows = [_classroom_student_dict(st) for st in room.students.select_related("department").order_by("roll_no", "username")]
+        subject = self.get_object()
+        self._require_manage(subject)
+        rows = [
+            _classroom_student_dict(st)
+            for st in subject.students.select_related("department", "batch").order_by("roll_no", "username")
+        ]
         return Response(rows)
 
     @action(detail=True, methods=["get"], url_path="available-students")
     def available_students(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
         q = (request.query_params.get("q") or "").strip()
-        enrolled_ids = room.students.values_list("id", flat=True)
-        qs = User.objects.filter(role=User.Role.STUDENT, is_active=True).exclude(id__in=enrolled_ids).select_related("department")
+        enrolled_ids = subject.students.values_list("id", flat=True)
+        qs = (
+            User.objects.filter(role=User.Role.STUDENT, is_active=True)
+            .exclude(id__in=enrolled_ids)
+            .select_related("department", "batch")
+        )
         if q:
             qs = qs.filter(
                 Q(username__icontains=q)
@@ -369,16 +350,14 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="add-student")
     def add_student(self, request, pk=None):
         """Add an existing student (by student_id or identifier) OR create & invite a new student."""
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
 
         student_id = request.data.get("student_id")
         identifier = (request.data.get("identifier") or "").strip()
-        if student_id:
-            st = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
-            room.add_student(st)
-            if room.subject:
-                room.subject.add_student(st)
+        if student_id not in (None, ""):
+            st = get_object_or_404(User, pk=_parse_int(student_id, "student_id"), role=User.Role.STUDENT)
+            subject.add_student(st)
             return Response({"added": True, "created": False, "student": _classroom_student_dict(st)})
 
         if identifier:
@@ -387,16 +366,14 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             ).first()
             if not st:
                 return Response({"detail": f"No student found matching '{identifier}'."}, status=status.HTTP_404_NOT_FOUND)
-            room.add_student(st)
-            if room.subject:
-                room.subject.add_student(st)
+            subject.add_student(st)
             return Response({"added": True, "created": False, "student": _classroom_student_dict(st)})
 
-        # Create new student OR enroll existing if email already exists
         full_name = (request.data.get("full_name") or request.data.get("name") or "").strip()
         email = (request.data.get("email") or "").strip().lower()
         uname = (request.data.get("username") or email).strip().lower()
         roll_no = (request.data.get("roll_no") or request.data.get("reg") or "").strip().upper()
+        password = request.data.get("password") or ""
 
         if not full_name:
             return Response({"detail": "Enter the full name."}, status=status.HTTP_400_BAD_REQUEST)
@@ -405,21 +382,16 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         if not roll_no:
             return Response({"detail": "Enter the register number."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Check if student with this email already exists
         existing_student = User.objects.filter(email__iexact=email, role=User.Role.STUDENT).first()
         if existing_student:
-            # Enroll existing student in this classroom
-            room.add_student(existing_student)
-            if room.subject:
-                room.subject.add_student(existing_student)
+            subject.add_student(existing_student)
             return Response({
-                "added": True, 
-                "created": False, 
+                "added": True,
+                "created": False,
                 "student": _classroom_student_dict(existing_student),
-                "message": "Existing student enrolled in classroom."
+                "message": "Existing student enrolled in subject.",
             })
 
-        # Check for other duplicates (username, roll_no)
         dup_reasons = []
         if User.objects.filter(username__iexact=uname).exists():
             dup_reasons.append("username")
@@ -433,11 +405,8 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
         fn, ln = split_full_name(full_name)
         batch_obj = None
-        if room.batch and room.programme:
-            try:
-                batch_obj = Batch.objects.get(name=room.batch, department=room.programme)
-            except Batch.DoesNotExist:
-                pass
+        if subject.academic_year and subject.department:
+            batch_obj = Batch.objects.filter(name=subject.academic_year, department=subject.department).first()
         st = User(
             username=uname,
             email=email,
@@ -445,49 +414,43 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             last_name=ln,
             role=User.Role.STUDENT,
             roll_no=roll_no,
-            department=room.programme,
+            department=subject.department,
             batch=batch_obj,
-            status=User.AccountStatus.PENDING_ACTIVATION,
+            status=User.AccountStatus.ACTIVE if password else User.AccountStatus.PENDING_ACTIVATION,
         )
-        st.set_unusable_password()
-        st.save()
-        st.generate_activation_token()
-        
-        # Send activation invitation email
-        try:
-            st.resend_activation_invitation(request.build_absolute_uri('/'))
-        except Exception:
-            # In development, email errors are logged but shouldn't fail the request
-            pass
-        
-        room.add_student(st)
-        if room.subject:
-            room.subject.add_student(st)
+        if password:
+            st.set_password(password)
+            st.save()
+        else:
+            st.set_unusable_password()
+            st.save()
+            token = st.generate_activation_token()
+            _send_invitation_email(st, token, request, is_faculty=False, classroom_name=subject.name)
+
+        subject.add_student(st)
         return Response({
-            "added": True, 
-            "created": True, 
+            "added": True,
+            "created": True,
             "student": _classroom_student_dict(st),
-            "message": "Student created and activation email sent."
+            "message": "Student created and enrolled.",
         }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="remove-student")
     def remove_student(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
         student_id = request.data.get("student_id")
-        if not student_id:
+        if student_id in (None, ""):
             return Response({"detail": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
-        st = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
-        room.remove_student(st)
-        if room.subject:
-            room.subject.remove_student(st)
+        st = get_object_or_404(User, pk=_parse_int(student_id, "student_id"), role=User.Role.STUDENT)
+        subject.remove_student(st)
         return Response({"removed": True, "student_id": st.id})
 
     @action(detail=True, methods=["get"], url_path="excel-template")
     def excel_template(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
-        data = build_student_import_template_xlsx(room)
+        subject = self.get_object()
+        self._require_manage(subject)
+        data = build_student_import_template_xlsx(subject=subject)
         resp = HttpResponse(
             data,
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -497,8 +460,8 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="import-students/preview")
     def import_students_preview(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
         f = request.FILES.get("file")
         if not f:
             return Response({"detail": "Upload an .xlsx or .csv file as 'file'."}, status=status.HTTP_400_BAD_REQUEST)
@@ -506,15 +469,15 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             raw_rows = parse_spreadsheet(f)
         except SpreadsheetError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        res = _parse_classroom_sheet_rows(raw_rows, room)
+        res = _parse_classroom_sheet_rows(raw_rows, subject)
         if res["error"]:
             return Response({"detail": res["error"]}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"file": f.name, "rows": res["rows"]})
 
     @action(detail=True, methods=["post"], url_path="import-students")
     def import_students(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
         f = request.FILES.get("file")
         if not f:
             return Response({"detail": "Upload an .xlsx or .csv file as 'file'."}, status=status.HTTP_400_BAD_REQUEST)
@@ -522,7 +485,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             raw_rows = parse_spreadsheet(f)
         except SpreadsheetError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        res = _parse_classroom_sheet_rows(raw_rows, room)
+        res = _parse_classroom_sheet_rows(raw_rows, subject)
         if res["error"]:
             return Response({"detail": res["error"]}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -534,21 +497,15 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                     continue
                 if r["action"] == "enroll_existing" and r["existing_user_id"]:
                     st = User.objects.get(pk=r["existing_user_id"])
-                    room.add_student(st)
-                    if room.subject:
-                        room.subject.add_student(st)
+                    subject.add_student(st)
                     enrolled_existing += 1
                     added += 1
                     continue
 
-                # Create new student with pending activation
                 fn, ln = split_full_name(r["name"])
                 batch_obj = None
-                if room.batch and room.programme:
-                    try:
-                        batch_obj = Batch.objects.get(name=room.batch, department=room.programme)
-                    except Batch.DoesNotExist:
-                        pass
+                if subject.academic_year and subject.department:
+                    batch_obj = Batch.objects.filter(name=subject.academic_year, department=subject.department).first()
                 st = User(
                     username=r["username"],
                     email=r["email"],
@@ -556,24 +513,15 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                     last_name=ln,
                     role=User.Role.STUDENT,
                     roll_no=r["roll_no"],
-                    department=room.programme,
+                    department=subject.department,
                     batch=batch_obj,
                     status=User.AccountStatus.PENDING_ACTIVATION,
                 )
                 st.set_unusable_password()
                 st.save()
-                st.generate_activation_token()
-                
-                # Send activation invitation email
-                try:
-                    st.resend_activation_invitation(request.build_absolute_uri('/'))
-                except Exception:
-                    # In development, email errors are logged but shouldn't fail the request
-                    pass
-                
-                room.add_student(st)
-                if room.subject:
-                    room.subject.add_student(st)
+                token = st.generate_activation_token()
+                _send_invitation_email(st, token, request, is_faculty=False, classroom_name=subject.name)
+                subject.add_student(st)
                 added += 1
 
         return Response({
@@ -585,12 +533,12 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def submissions(self, request, pk=None):
-        room = self.get_object()
-        self._require_manage(room)
+        subject = self.get_object()
+        self._require_manage(subject)
         subs = (
-            Submission.objects.filter(Q(practical__classroom=room) | Q(classroom=room))
+            Submission.objects.filter(practical__subject=subject)
             .select_related("student", "practical", "record_execution")
-            .prefetch_related("events", "versions")
+            .prefetch_related("events", "versions", "executions")
             .order_by("-submitted_at", "-updated_at")
         )
         out = []
@@ -599,7 +547,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             out.append({
                 "id": s.id,
                 "practical_id": s.practical_id,
-                "practical_title": s.practical.title if s.practical else s.practical_title_snapshot,
+                "practical_title": s.practical.title if s.practical else "Archived Practical",
                 "experiment_no": s.practical.experiment_no if s.practical else None,
                 "student_id": s.student_id,
                 "student_name": s.student.get_full_name() or s.student.username,
@@ -608,9 +556,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 "code": s.code,
                 "result": s.result,
                 "teacher_note": s.teacher_note,
-                "marks_awarded": float(s.marks_awarded) if s.marks_awarded is not None else None,
-                "criteria_scores": s.criteria_scores,
-                "test_results": s.test_results,
+                "test_results": compute_submission_test_results(s),
                 "submitted_at": s.submitted_at,
                 "approved_at": s.approved_at,
                 "event_count": len(evs),
@@ -627,23 +573,15 @@ class PracticalViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Practical.objects.select_related("subject", "classroom").prefetch_related("test_cases")
-        classroom = self.request.query_params.get("classroom")
-        if classroom:
-            qs = qs.filter(classroom_id=classroom)
-        subject = self.request.query_params.get("subject")
+        qs = Practical.objects.select_related("subject", "created_by").prefetch_related("test_cases")
+        subject = self.request.query_params.get("subject") or self.request.query_params.get("classroom")
         if subject:
-            qs = qs.filter(subject_id=subject)
+            qs = qs.filter(subject_id=_parse_int(subject, "subject"))
         if u.is_admin_role:
             return qs
         if u.is_teacher:
-            return qs.filter(
-                Q(classroom__teachers=u) | Q(classroom__created_by=u) | Q(subject__teachers=u)
-            ).distinct()
-        return qs.filter(
-            Q(classroom__students=u) | Q(subject__students=u),
-            is_published=True,
-        ).distinct()
+            return qs.filter(subject__memberships__user=u).distinct()
+        return qs.filter(subject__memberships__user=u, is_published=True).distinct()
 
     def get_serializer_class(self):
         return StudentPracticalSerializer if self.request.user.is_student else PracticalSerializer
@@ -665,40 +603,30 @@ class PracticalViewSet(viewsets.ModelViewSet):
             data = {
                 k: v
                 for k, v in self.get_serializer(p).data.items()
-                if k not in ("question", "starter_code", "sample_input", "sample_output", "aim")
+                if k not in ("question", "starter_code", "sample_input", "aim")
             }
             return Response(data)
         return super().retrieve(request, *args, **kwargs)
 
-    def _check_write(self, classroom, subject):
+    def _check_write(self, subject):
         u = self.request.user
         if u.is_student:
             raise PermissionDenied("Students cannot modify practicals.")
-        if classroom and not teacher_can_access_classroom(u, classroom):
-            raise PermissionDenied("You do not manage this classroom.")
-        if not classroom and subject and not teacher_can_access_subject(u, subject):
+        if subject and not teacher_can_access_subject(u, subject):
             raise PermissionDenied("You do not teach this subject.")
 
     def perform_create(self, serializer):
-        self._check_write(
-            serializer.validated_data.get("classroom"),
-            serializer.validated_data.get("subject"),
-        )
+        self._check_write(serializer.validated_data.get("subject"))
         serializer.save(created_by=self.request.user)
 
     def perform_update(self, serializer):
-        self._check_write(serializer.instance.classroom, serializer.instance.subject)
-        if "classroom" in serializer.validated_data or "subject" in serializer.validated_data:
-            self._check_write(
-                serializer.validated_data.get("classroom", serializer.instance.classroom),
-                serializer.validated_data.get("subject", serializer.instance.subject),
-            )
+        self._check_write(serializer.instance.subject)
+        if "subject" in serializer.validated_data:
+            self._check_write(serializer.validated_data.get("subject"))
         serializer.save()
 
     def perform_destroy(self, instance):
-        self._check_write(instance.classroom, instance.subject)
-        snap = f"Exp {instance.experiment_no} · {instance.title} (deleted)"
-        instance.submissions.update(practical_title_snapshot=snap, classroom=instance.classroom)
+        self._check_write(instance.subject)
         instance.delete()
 
     @action(detail=True, methods=["get"], permission_classes=[IsTeacherOrAdmin])
@@ -713,12 +641,7 @@ class PracticalViewSet(viewsets.ModelViewSet):
             .prefetch_related("events", "versions")
             .annotate(runs=Count("executions", distinct=True))
         }
-        if p.classroom:
-            student_qs = p.classroom.students.order_by("roll_no", "username")
-        elif p.subject:
-            student_qs = p.subject.students.order_by("roll_no", "username")
-        else:
-            student_qs = User.objects.none()
+        student_qs = p.subject.students.order_by("roll_no", "username")
 
         rows = []
         for st in student_qs:
@@ -730,7 +653,6 @@ class PracticalViewSet(viewsets.ModelViewSet):
                 "submission_id": s.id if s else None,
                 "status": s.status if s else "not_started",
                 "runs": s.runs if s else 0,
-                "marks_awarded": float(s.marks_awarded) if s and s.marks_awarded is not None else None,
                 "submitted_at": s.submitted_at if s else None,
                 "indicators": compute_indicators(s) if s else [],
             })
@@ -782,7 +704,7 @@ def workspace_save(request, practical_id):
     ensure_editable(sub)
     sub.code = clean_code(request.data)
     sub.save(update_fields=["code", "updated_at"])
-    v = add_version(sub, sub.code, CodeVersion.Reason.AUTOSAVE)
+    v = add_version(sub, sub.code)
     return Response({"saved_at": timezone.now(), "version": v.number})
 
 
@@ -798,17 +720,17 @@ def workspace_run(request, practical_id):
     run_tests = bool(request.data.get("run_tests"))
     sub.code = code
     sub.save(update_fields=["code", "updated_at"])
-    add_version(sub, code, CodeVersion.Reason.RUN)
+    add_version(sub, code)
 
     test_summary = None
     try:
-        if run_tests and p.test_cases.filter(is_hidden=False).exists():
+        if run_tests and p.test_cases.filter(is_active=True, is_hidden=False).exists():
             test_summary = evaluate_test_cases(p, code, include_hidden=False, redact_hidden=True)
-            first_vis = p.test_cases.filter(is_hidden=False).order_by("order", "id").first()
+            first_vis = p.test_cases.filter(is_active=True, is_hidden=False).order_by("test_case_no", "id").first()
             eff_stdin = stdin if stdin != "" else (first_vis.input_data if first_vis else p.sample_input)
-            res = run_code(p.language, code, eff_stdin, time_limit=p.time_limit)
+            res = run_code(p.language, code, eff_stdin)
         else:
-            res = run_code(p.language, code, stdin, time_limit=p.time_limit)
+            res = run_code(p.language, code, stdin)
             eff_stdin = stdin
     except ExecutorError as exc:
         return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -832,11 +754,12 @@ def workspace_run(request, practical_id):
     )
     data = ExecutionSerializer(ex).data
     if test_summary is not None:
+        clean_results = [{k: v for k, v in r.items() if not k.startswith("_")} for r in test_summary["results"]]
         data["test_summary"] = {
             "total": test_summary["total"],
             "passed": test_summary["passed"],
             "all_passed": test_summary["all_passed"],
-            "results": test_summary["results"],
+            "results": clean_results,
         }
     return Response(data)
 
@@ -892,20 +815,19 @@ def workspace_events(request, practical_id):
         except (TypeError, ValueError, OverflowError, OSError):
             ct = None
         detail = e.get("detail") if isinstance(e.get("detail"), dict) else {}
-        blocked_val = e.get("blocked")
-        if blocked_val not in (True, False, None):
-            blocked_val = None
-        origin_val = str(e.get("origin") or "")[:32]
-        session_val = str(e.get("session") or e.get("session_id") or "")[:64]
+        clean_detail = {k: str(v)[:300] for k, v in list(detail.items())[:10]}
+        if "blocked" in e and e.get("blocked") in (True, False):
+            clean_detail["blocked"] = e.get("blocked")
+        if e.get("origin"):
+            clean_detail["origin"] = str(e.get("origin"))[:32]
+        if e.get("session") or e.get("session_id"):
+            clean_detail["session_id"] = str(e.get("session") or e.get("session_id"))[:64]
         objs.append(
             ActivityEvent(
                 submission=sub,
                 kind=kind,
                 chars=int(e.get("chars") or 0),
-                detail={k: str(v)[:300] for k, v in list(detail.items())[:10]},
-                blocked=blocked_val,
-                origin=origin_val,
-                session_id=session_val,
+                detail=clean_detail,
                 client_time=ct,
                 secure_browser=bool(e.get("secure")) if "secure" in e else secure,
             )
@@ -923,31 +845,43 @@ def workspace_submit(request, practical_id):
     code = clean_code(request.data)
 
     test_summary = None
-    if p.test_cases.exists():
+    active_tcs = p.test_cases.filter(is_active=True).order_by("test_case_no", "id")
+    if active_tcs.exists():
         try:
             test_summary = evaluate_test_cases(p, code, include_hidden=True, redact_hidden=True)
         except ExecutorError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-        res = test_summary["last_accepted_res"]
-        if res is None:
-            # Run once with sample_input so we capture compile/runtime error clearly
-            res = run_code(p.language, code, p.sample_input or "", time_limit=p.time_limit)
-            ex = Execution.objects.create(
+        # Persist per-test-case Execution rows linked to PracticalTestCase (ERD Note 5)
+        first_accepted_ex = None
+        tc_map = {tc.id: tc for tc in active_tcs}
+        for entry in test_summary["results"]:
+            tc = tc_map.get(entry["id"])
+            res_single = entry.get("_raw")
+            ex_row = Execution.objects.create(
+                submission=sub,
+                test_case=tc,
+                code=code,
+                stdin=entry.get("_stdin", ""),
+                stdout=(res_single.stdout[:50_000] if res_single else ""),
+                stderr=(res_single.stderr[:20_000] if res_single else ""),
+                compile_output=(res_single.compile_output[:20_000] if res_single else ""),
+                status=(res_single.status if res_single else entry["status"]),
+                time=(res_single.time if res_single else ""),
+                memory=(res_single.memory if res_single else None),
+            )
+            if first_accepted_ex is None and res_single and res_single.status == "Accepted":
+                first_accepted_ex = ex_row
+
+        if first_accepted_ex is None:
+            res = run_code(p.language, code, p.sample_input or "")
+            first_accepted_ex = Execution.objects.create(
                 submission=sub, code=code, stdin=p.sample_input or "",
                 stdout=res.stdout[:50_000], stderr=res.stderr[:20_000],
                 compile_output=res.compile_output[:20_000], status=res.status,
                 time=res.time, memory=res.memory,
             )
-        else:
-            ex = Execution.objects.create(
-                submission=sub, code=code, stdin=test_summary["last_accepted_stdin"],
-                stdout=res.stdout[:50_000], stderr=res.stderr[:20_000],
-                compile_output=res.compile_output[:20_000], status=res.status,
-                time=res.time, memory=res.memory,
-            )
-        sub.record_execution = ex
-        sub.test_results = test_summary["results"]
+        sub.record_execution = first_accepted_ex
     else:
         last_ok = sub.executions.filter(status="Accepted").order_by("-created_at").first()
         if not last_ok or last_ok.code != code:
@@ -961,12 +895,10 @@ def workspace_submit(request, practical_id):
         sub.record_execution = last_ok
 
     sub.code = code
-    sub.classroom = p.classroom
-    sub.practical_title_snapshot = f"Exp {p.experiment_no} · {p.title}"
     sub.status = Submission.Status.SUBMITTED
     sub.submitted_at = timezone.now()
     sub.save()
-    add_version(sub, code, CodeVersion.Reason.SUBMIT)
+    add_version(sub, code)
     ActivityEvent.objects.create(
         submission=sub,
         kind=ActivityEvent.Kind.SUBMIT,
@@ -974,11 +906,12 @@ def workspace_submit(request, practical_id):
     )
     payload = workspace_payload(request, p, sub)
     if test_summary is not None:
+        clean_results = [{k: v for k, v in r.items() if not k.startswith("_")} for r in test_summary["results"]]
         payload["test_summary"] = {
             "total": test_summary["total"],
             "passed": test_summary["passed"],
             "all_passed": test_summary["all_passed"],
-            "results": test_summary["results"],
+            "results": clean_results,
         }
     return Response(payload)
 
@@ -988,14 +921,12 @@ def workspace_submit(request, practical_id):
 # ---------------------------------------------------------------------------
 def get_teacher_submission(request, pk) -> Submission:
     sub = get_object_or_404(
-        Submission.objects.select_related("practical__subject", "practical__classroom", "classroom", "student"),
+        Submission.objects.select_related("practical__subject", "student"),
         pk=pk,
     )
     if request.user.is_admin_role:
         return sub
     if sub.practical and teacher_can_access_practical(request.user, sub.practical):
-        return sub
-    if sub.classroom and teacher_can_access_classroom(request.user, sub.classroom):
         return sub
     raise PermissionDenied("You do not manage this submission.")
 
@@ -1023,12 +954,8 @@ def submission_approve(request, pk):
         return Response({"detail": "Only submitted work can be approved."}, status=400)
     ex_id = request.data.get("execution_id")
     if ex_id:
+        # ERD Note 4: ensure selected execution belongs to this submission
         sub.record_execution = get_object_or_404(Execution, pk=ex_id, submission=sub, code=sub.code)
-    marks = request.data.get("marks_awarded")
-    if marks not in (None, ""):
-        sub.marks_awarded = marks
-    if isinstance(request.data.get("criteria_scores"), list):
-        sub.criteria_scores = request.data["criteria_scores"]
     sub.result = str(request.data.get("result", "") or sub.result)[:2000]
     sub.teacher_note = str(request.data.get("note", "") or request.data.get("feedback", "") or "")[:2000]
     sub.status = Submission.Status.APPROVED
@@ -1061,7 +988,7 @@ def submission_ai_summary(request, pk):
     try:
         text = summarize_submission(
             sub.practical.get_language_display(),
-            sub.practical.question or sub.practical.aim,
+            sub.practical.question,
             sub.code,
             compute_indicators(sub),
             sub.versions.count(),
@@ -1144,41 +1071,14 @@ def _filter_approved_by_experiments(subs_qs, all_practicals_qs, exp_spec: str):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def record_overview(request):
-    """Student: approved practicals per classroom and legacy subject, ready for the record."""
+    """Student: approved practicals per subject, ready for the record."""
     u = request.user
     if not u.is_student:
         return Response({"detail": "Students only."}, status=403)
 
     classrooms_out = []
-    for room in Classroom.objects.filter(assignments__user=u, assignments__role=ClassroomAssignment.Role.STUDENT).select_related("programme").prefetch_related("practicals").order_by("course_code"):
-        subs = (
-            Submission.objects.filter(
-                student=u,
-                practical__classroom=room,
-                status=Submission.Status.APPROVED,
-            )
-            .select_related("practical", "approved_by", "record_execution")
-            .order_by("practical__experiment_no")
-        )
-        facs = [t.get_full_name() or t.username for t in room.teachers.all()]
-        if not facs and room.created_by:
-            facs = [room.created_by.get_full_name() or room.created_by.username]
-        classrooms_out.append({
-            "classroom": {
-                "id": room.id,
-                "name": room.name,
-                "course_code": room.course_code,
-                "subject_name": room.subject_name,
-                "programme_code": room.programme_code,
-                "batch": room.batch,
-                "faculty_names": facs,
-            },
-            "total": room.practicals.filter(is_published=True).count(),
-            "approved": [records.record_entry(s) for s in subs],
-        })
-
     subjects_out = []
-    for subj in Subject.objects.filter(assignments__user=u, assignments__role=SubjectAssignment.Role.STUDENT).order_by("code"):
+    for subj in Subject.objects.filter(memberships__user=u).select_related("department").prefetch_related("practicals").order_by("code"):
         subs = (
             Submission.objects.filter(student=u, practical__subject=subj, status=Submission.Status.APPROVED)
             .select_related("practical", "approved_by", "record_execution")
@@ -1186,6 +1086,20 @@ def record_overview(request):
         )
         practicals = subj.practicals.filter(is_published=True)
         lang = practicals.values_list("language", flat=True).first() or ""
+        facs = [t.get_full_name() or t.username for t in subj.teachers]
+        classrooms_out.append({
+            "classroom": {
+                "id": subj.id,
+                "name": subj.name,
+                "course_code": subj.code,
+                "subject_name": subj.name,
+                "programme_code": subj.department.code if subj.department else "",
+                "batch": subj.academic_year,
+                "faculty_names": facs,
+            },
+            "total": practicals.count(),
+            "approved": [records.record_entry(s) for s in subs],
+        })
         subjects_out.append({
             "subject": {"id": subj.id, "name": subj.name, "code": subj.code, "language": lang},
             "total": practicals.count(),
@@ -1202,7 +1116,6 @@ def record_overview(request):
             ],
         })
 
-    # Keep list response shape compatibility if caller checks ?mode=legacy, else rich dict
     if request.query_params.get("legacy") == "1":
         return Response(subjects_out)
     return Response({"classrooms": classrooms_out, "subjects": subjects_out})
@@ -1211,15 +1124,15 @@ def record_overview(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def record_classroom_preview(request, classroom_id):
-    room = get_object_or_404(Classroom.objects.select_related("programme", "subject"), pk=classroom_id)
+    subject = get_object_or_404(Subject.objects.select_related("department"), pk=classroom_id)
     u = request.user
     if u.is_student:
         student = u
-        if not room.students.filter(pk=u.pk).exists():
-            raise PermissionDenied("You are not enrolled in this classroom.")
+        if not SubjectMembership.objects.filter(subject=subject, user=u).exists():
+            raise PermissionDenied("You are not enrolled in this subject.")
     else:
-        if not teacher_can_access_classroom(u, room):
-            raise PermissionDenied("You do not manage this classroom.")
+        if not teacher_can_access_subject(u, subject):
+            raise PermissionDenied("You do not manage this subject.")
         student_id = request.query_params.get("student")
         student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT) if student_id else None
         if not student:
@@ -1228,7 +1141,7 @@ def record_classroom_preview(request, classroom_id):
     subs_qs = (
         Submission.objects.filter(
             student=student,
-            practical__classroom=room,
+            practical__subject=subject,
             status=Submission.Status.APPROVED,
         )
         .select_related("practical", "approved_by", "record_execution")
@@ -1236,15 +1149,76 @@ def record_classroom_preview(request, classroom_id):
     )
     entries = [records.record_entry(s) for s in subs_qs]
     return Response({
-        "classroom": ClassroomSerializer(room, context={"request": request}).data,
+        "classroom": ClassroomSubjectSerializer(subject, context={"request": request}).data,
         "student": {
             "id": student.id,
             "name": student.get_full_name() or student.username,
             "roll_no": student.roll_no,
         },
-        "total_published": room.practicals.filter(is_published=True).count(),
+        "total_published": subject.practicals.filter(is_published=True).count(),
         "approved": entries,
     })
+
+
+def _serve_subject_record(
+    request,
+    subject: Subject,
+    *,
+    filename_fn,
+    missing_student_msg: str,
+    empty_msg: str,
+    allow_lang: bool = False,
+    allow_ranges: bool = True,
+):
+    """Shared student/faculty record download workflow across record_classroom, records_download, and record_subject."""
+    u = request.user
+    if u.is_student:
+        student = u
+        if not SubjectMembership.objects.filter(subject=subject, user=u).exists():
+            raise PermissionDenied("You are not enrolled in this subject.")
+    else:
+        if not teacher_can_access_subject(u, subject):
+            raise PermissionDenied("You do not manage this subject.")
+        stu_param = request.query_params.get("student") or request.GET.get("student")
+        if stu_param in (None, ""):
+            return Response({"detail": missing_student_msg}, status=status.HTTP_400_BAD_REQUEST)
+        student = get_object_or_404(User, pk=_parse_int(stu_param, "student"), role=User.Role.STUDENT)
+
+    subs_qs = (
+        Submission.objects.filter(
+            student=student,
+            practical__subject=subject,
+            status=Submission.Status.APPROVED,
+        )
+        .select_related("practical", "approved_by", "record_execution")
+        .order_by("practical__experiment_no")
+    )
+    lang = None
+    if allow_lang:
+        lang = request.query_params.get("language") or request.GET.get("language")
+        if lang:
+            subs_qs = subs_qs.filter(practical__language=lang.lower().strip())
+    if not subs_qs.exists():
+        return Response({"detail": empty_msg}, status=status.HTTP_404_NOT_FOUND)
+
+    exp_spec = request.query_params.get("experiments") or request.query_params.get("exp") or ""
+    pages_spec = request.query_params.get("pages") or ""
+    if allow_ranges:
+        try:
+            selected_subs = _filter_approved_by_experiments(subs_qs, subject.practicals.filter(is_published=True), exp_spec)
+        except records.RecordRangeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        selected_subs = list(subs_qs)
+
+    ctx = records.record_context(student, subject, selected_subs)
+    fmt = (
+        request.query_params.get("format")
+        or request.query_params.get("type")
+        or request.GET.get("format")
+        or request.GET.get("type", "pdf")
+    ).lower().strip()
+    return _file_response(ctx, fmt, filename_fn(student, subject, lang), pages_spec=pages_spec if (allow_ranges and fmt != "docx") else "")
 
 
 @passthrough_conneg
@@ -1252,43 +1226,14 @@ def record_classroom_preview(request, classroom_id):
 @permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer, PDFRenderer, DocxRenderer])
 def record_classroom(request, classroom_id):
-    room = get_object_or_404(Classroom.objects.select_related("programme", "subject"), pk=classroom_id)
-    u = request.user
-    if u.is_student:
-        student = u
-        if not room.students.filter(pk=u.pk).exists():
-            raise PermissionDenied("You are not enrolled in this classroom.")
-    else:
-        if not teacher_can_access_classroom(u, room):
-            raise PermissionDenied("You do not manage this classroom.")
-        student_id = request.query_params.get("student")
-        if not student_id:
-            return Response({"detail": "student parameter is required for faculty."}, status=400)
-        student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
-
-    subs_qs = (
-        Submission.objects.filter(
-            student=student,
-            practical__classroom=room,
-            status=Submission.Status.APPROVED,
-        )
-        .select_related("practical", "approved_by", "record_execution")
-        .order_by("practical__experiment_no")
+    subject = get_object_or_404(Subject.objects.select_related("department"), pk=classroom_id)
+    return _serve_subject_record(
+        request,
+        subject,
+        filename_fn=lambda st, subj, _lang: f"LabRecord_{st.roll_no or st.username}_{subj.code}",
+        missing_student_msg="student parameter is required for faculty.",
+        empty_msg="No approved practicals yet for this subject.",
     )
-    if not subs_qs.exists():
-        return Response({"detail": "No approved practicals yet for this classroom."}, status=404)
-
-    exp_spec = request.query_params.get("experiments") or request.query_params.get("exp") or ""
-    pages_spec = request.query_params.get("pages") or ""
-    try:
-        selected_subs = _filter_approved_by_experiments(subs_qs, room.practicals.filter(is_published=True), exp_spec)
-    except records.RecordRangeError as exc:
-        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-    ctx = records.record_context(student, room, selected_subs)
-    fmt = (request.query_params.get("format") or request.query_params.get("type") or "pdf").lower().strip()
-    name = f"LabRecord_{student.roll_no or student.username}_{room.course_code}"
-    return _file_response(ctx, fmt, name, pages_spec=pages_spec if fmt != "docx" else "")
 
 
 @passthrough_conneg
@@ -1307,53 +1252,15 @@ def records_download(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    subject = get_object_or_404(Subject, pk=subject_id)
-    u = request.user
-    if u.is_student:
-        student = u
-        if not subject.students.filter(pk=u.pk).exists():
-            raise PermissionDenied("You are not enrolled in this subject.")
-    else:
-        if not teacher_can_access_subject(u, subject):
-            raise PermissionDenied("You do not teach this subject.")
-        student_id = request.query_params.get("student") or request.GET.get("student")
-        if student_id:
-            student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
-        else:
-            return Response({"detail": "student parameter is required for teachers."}, status=status.HTTP_400_BAD_REQUEST)
-
-    subs = (
-        Submission.objects.filter(student=student, practical__subject=subject, status=Submission.Status.APPROVED)
-        .select_related("practical", "approved_by", "record_execution")
-        .order_by("practical__experiment_no")
+    subject = get_object_or_404(Subject.objects.select_related("department"), pk=subject_id)
+    return _serve_subject_record(
+        request,
+        subject,
+        filename_fn=lambda st, subj, lang: f"LabRecord_{subj.code}_{st.roll_no or st.username}" + (f"_{lang}" if lang else ""),
+        missing_student_msg="student parameter is required for teachers.",
+        empty_msg=f"No approved practicals found for {subject.code} · {subject.name}.",
+        allow_lang=True,
     )
-    lang = request.query_params.get("language") or request.GET.get("language")
-    if lang:
-        subs = subs.filter(practical__language=lang.lower().strip())
-    if not subs.exists():
-        return Response(
-            {"detail": f"No approved practicals found for {subject.code} · {subject.name}."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
-
-    exp_spec = request.query_params.get("experiments") or request.query_params.get("exp") or ""
-    pages_spec = request.query_params.get("pages") or ""
-    try:
-        selected = _filter_approved_by_experiments(subs, subject.practicals.filter(is_published=True), exp_spec)
-    except records.RecordRangeError as exc:
-        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-    ctx = records.record_context(student, subject, selected)
-    fmt = (
-        request.query_params.get("format")
-        or request.query_params.get("type")
-        or request.GET.get("format")
-        or request.GET.get("type", "pdf")
-    ).lower().strip()
-    name = f"LabRecord_{subject.code}_{student.roll_no or student.username}"
-    if lang:
-        name += f"_{lang}"
-    return _file_response(ctx, fmt, name, pages_spec=pages_spec if fmt != "docx" else "")
 
 
 @passthrough_conneg
@@ -1361,30 +1268,16 @@ def records_download(request):
 @permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer, PDFRenderer, DocxRenderer])
 def record_subject(request, subject_id):
-    subject = get_object_or_404(Subject, pk=subject_id)
-    u = request.user
-    if u.is_student:
-        student = u
-        if not subject.students.filter(pk=u.pk).exists():
-            raise PermissionDenied()
-    else:
-        if not teacher_can_access_subject(u, subject):
-            raise PermissionDenied()
-        student = get_object_or_404(User, pk=request.query_params.get("student"), role=User.Role.STUDENT)
-    subs = (
-        Submission.objects.filter(student=student, practical__subject=subject, status=Submission.Status.APPROVED)
-        .select_related("practical", "approved_by", "record_execution")
-        .order_by("practical__experiment_no")
+    subject = get_object_or_404(Subject.objects.select_related("department"), pk=subject_id)
+    return _serve_subject_record(
+        request,
+        subject,
+        filename_fn=lambda st, subj, _lang: f"LabRecord_{subj.code}_{st.roll_no or st.username}",
+        missing_student_msg="Query parameter 'student' is required.",
+        empty_msg="No approved practicals yet.",
+        allow_lang=True,
+        allow_ranges=False,
     )
-    lang = request.query_params.get("language")
-    if lang:
-        subs = subs.filter(practical__language=lang.lower().strip())
-    if not subs.exists():
-        return Response({"detail": "No approved practicals yet."}, status=404)
-    ctx = records.record_context(student, subject, subs)
-    name = f"LabRecord_{subject.code}_{student.roll_no or student.username}"
-    fmt = request.query_params.get("format") or request.query_params.get("type", "pdf")
-    return _file_response(ctx, fmt, name)
 
 
 @passthrough_conneg
@@ -1393,7 +1286,7 @@ def record_subject(request, subject_id):
 @renderer_classes([JSONRenderer, PDFRenderer, DocxRenderer])
 def record_single(request, pk):
     sub = get_object_or_404(
-        Submission.objects.select_related("practical__subject", "practical__classroom", "student"),
+        Submission.objects.select_related("practical__subject", "student", "student__batch", "student__department"),
         pk=pk,
         status=Submission.Status.APPROVED,
     )
@@ -1402,9 +1295,10 @@ def record_single(request, pk):
         raise PermissionDenied()
     if not u.is_student and not (sub.practical and teacher_can_access_practical(u, sub.practical)):
         raise PermissionDenied()
-    target = sub.practical.classroom if (sub.practical and sub.practical.classroom) else sub.practical.subject
-    ctx = records.record_context(sub.student, target, [sub])
-    exp_no = sub.practical.experiment_no if sub.practical else "0"
+    if not sub.practical:
+        return Response({"detail": "Practical no longer exists."}, status=404)
+    ctx = records.record_context(sub.student, sub.practical.subject, [sub])
+    exp_no = sub.practical.experiment_no
     name = f"Exp{exp_no}_{sub.student.roll_no or sub.student.username}"
     return _file_response(ctx, request.query_params.get("type", "pdf"), name)
 
@@ -1415,61 +1309,136 @@ def record_single(request, pk):
 @api_view(["GET"])
 @permission_classes([IsAdminRole])
 def admin_overview(request):
-    departments = list(Department.objects.all())
-    batches = list(Batch.objects.select_related("department").all())
-    students = list(User.objects.filter(role=User.Role.STUDENT).select_related("department"))
-    faculty = list(User.objects.filter(role=User.Role.TEACHER).select_related("department"))
-    subjects = list(Subject.objects.select_related("department", "batch_ref").prefetch_related("teachers", "students", "practicals"))
-    classrooms = list(Classroom.objects.select_related("programme", "created_by").prefetch_related("teachers", "students", "practicals"))
-    practicals = list(Practical.objects.select_related("classroom", "subject", "created_by"))
-    submissions = list(
-        Submission.objects.select_related("student", "practical", "approved_by")
-        .order_by("-updated_at")[:50]
-    )
+    raw_dept = request.query_params.get("department")
+    dept_id = _parse_int(raw_dept, "department") if raw_dept not in (None, "") else None
+    raw_batch = request.query_params.get("batch")
+    batch_id = _parse_int(raw_batch, "batch") if raw_batch not in (None, "") else None
+    year = (request.query_params.get("academic_year") or "").strip()
+    raw_sem = request.query_params.get("semester")
+    sem = _parse_semester(raw_sem, "semester") if raw_sem not in (None, "") else None
 
+    departments = list(Department.objects.all())
+    batches_qs = Batch.objects.select_related("department").all()
+    if dept_id is not None:
+        batches_qs = batches_qs.filter(department_id=dept_id)
+    if batch_id is not None:
+        batches_qs = batches_qs.filter(pk=batch_id)
+    if year:
+        batches_qs = batches_qs.filter(name__iexact=year)
+    if sem is not None:
+        batches_qs = batches_qs.filter(semester=sem)
+    batches = list(batches_qs)
+
+    students_qs = User.objects.filter(role=User.Role.STUDENT).select_related("department", "batch")
+    faculty_qs = User.objects.filter(role=User.Role.TEACHER).select_related("department")
+    subjects_qs = Subject.objects.select_related("department").prefetch_related("memberships__user", "practicals")
+    practicals_qs = Practical.objects.select_related("subject", "created_by")
+    submissions_qs = Submission.objects.select_related("student", "practical", "approved_by")
+
+    if dept_id is not None:
+        students_qs = students_qs.filter(department_id=dept_id)
+        faculty_qs = faculty_qs.filter(department_id=dept_id)
+        subjects_qs = subjects_qs.filter(department_id=dept_id)
+        practicals_qs = practicals_qs.filter(subject__department_id=dept_id)
+        submissions_qs = submissions_qs.filter(practical__subject__department_id=dept_id)
+    if batch_id is not None:
+        batch_obj = Batch.objects.filter(pk=batch_id).first()
+        students_qs = students_qs.filter(batch_id=batch_id)
+        submissions_qs = submissions_qs.filter(student__batch_id=batch_id)
+        if batch_obj is not None:
+            faculty_qs = faculty_qs.filter(department_id=batch_obj.department_id)
+            subjects_qs = subjects_qs.filter(
+                department_id=batch_obj.department_id,
+                academic_year__iexact=batch_obj.name,
+                semester=batch_obj.semester,
+            )
+            practicals_qs = practicals_qs.filter(
+                subject__department_id=batch_obj.department_id,
+                subject__academic_year__iexact=batch_obj.name,
+                subject__semester=batch_obj.semester,
+            )
+        else:
+            faculty_qs = faculty_qs.none()
+            subjects_qs = subjects_qs.none()
+            practicals_qs = practicals_qs.none()
+    if year:
+        students_qs = students_qs.filter(batch__name__iexact=year)
+        subjects_qs = subjects_qs.filter(academic_year__iexact=year)
+        practicals_qs = practicals_qs.filter(subject__academic_year__iexact=year)
+        submissions_qs = submissions_qs.filter(practical__subject__academic_year__iexact=year)
+    if sem is not None:
+        students_qs = students_qs.filter(batch__semester=sem)
+        subjects_qs = subjects_qs.filter(semester=sem)
+        practicals_qs = practicals_qs.filter(subject__semester=sem)
+        submissions_qs = submissions_qs.filter(practical__subject__semester=sem)
+
+    students = list(students_qs)
+    faculty = list(faculty_qs)
+    subjects = list(subjects_qs)
+    practicals = list(practicals_qs)
+    recent_subs = list(submissions_qs.order_by("-updated_at")[:50])
+
+    sub_status_counts = dict(submissions_qs.values_list("status").annotate(c=Count("id")))
     years = {b.name for b in batches}
     kpis = {
+        "total_departments": len(departments),
         "total_academic_years": len(years),
         "total_batches": len(batches),
         "programmes": [d.code for d in departments],
         "total_students": len(students),
         "active_students": sum(1 for s in students if s.is_active),
+        "pending_students": sum(1 for s in students if s.status == User.AccountStatus.PENDING_ACTIVATION),
+        "disabled_students": sum(1 for s in students if s.status == User.AccountStatus.DISABLED or not s.is_active),
         "total_faculty": len(faculty),
         "active_faculty": sum(1 for f in faculty if f.is_active),
+        "pending_faculty": sum(1 for f in faculty if f.status == User.AccountStatus.PENDING_ACTIVATION),
         "total_subjects": len(subjects),
-        "subjects_without_faculty": sum(1 for s in subjects if s.teachers.count() == 0),
-        "total_classrooms": len(classrooms),
+        "subjects_without_faculty": sum(1 for s in subjects if not any(m.user.is_teacher for m in s.memberships.all())),
         "total_practicals": len(practicals),
-        "total_submissions": Submission.objects.count(),
+        "published_practicals": sum(1 for p in practicals if p.is_published),
+        "total_submissions": sum(sub_status_counts.values()),
+        "in_progress_submissions": sub_status_counts.get(Submission.Status.IN_PROGRESS, 0),
+        "pending_submissions": sub_status_counts.get(Submission.Status.SUBMITTED, 0),
+        "correction_submissions": sub_status_counts.get(Submission.Status.CORRECTION, 0),
+        "approved_submissions": sub_status_counts.get(Submission.Status.APPROVED, 0),
+        "total_executions": Execution.objects.count(),
+        "total_question_sections": QuestionSection.objects.count(),
+        "total_section_questions": SectionQuestion.objects.count(),
+    }
+
+    subj_sub_stats = {
+        row["practical__subject_id"]: row
+        for row in submissions_qs.filter(practical__isnull=False)
+        .values("practical__subject_id")
+        .annotate(
+            total=Count("id"),
+            approved=Count("id", filter=Q(status=Submission.Status.APPROVED)),
+            pending=Count("id", filter=Q(status=Submission.Status.SUBMITTED)),
+        )
     }
 
     overview_rows = []
-    for r in classrooms:
-        fac_names = [t.get_full_name() or t.username for t in r.teachers.all()]
-        if not fac_names and r.created_by:
-            fac_names = [r.created_by.get_full_name() or r.created_by.username]
-        overview_rows.append({
-            "kind": "classroom",
-            "id": r.id,
-            "name": r.name,
-            "code": r.course_code,
-            "subject_name": r.subject_name,
-            "faculty_names": fac_names,
-            "academic_label": f"{r.programme_code} · {r.batch}".strip(" ·"),
-            "student_count": r.students.count(),
-            "practical_count": r.practicals.count(),
-        })
     for s in subjects:
+        members = [m.user for m in s.memberships.all()]
+        fac_names = [t.get_full_name() or t.username for t in members if t.role == User.Role.TEACHER]
+        stu_count = sum(1 for st in members if st.role == User.Role.STUDENT)
+        st_stat = subj_sub_stats.get(s.id, {})
         overview_rows.append({
             "kind": "subject",
             "id": s.id,
             "name": s.name,
             "code": s.code,
             "subject_name": s.name,
-            "faculty_names": [t.get_full_name() or t.username for t in s.teachers.all()],
+            "semester": s.semester,
+            "academic_year": s.academic_year,
+            "department_code": s.department.code,
+            "faculty_names": fac_names,
             "academic_label": f"{s.department.code} · {s.academic_year or ('Sem ' + str(s.semester))}",
-            "student_count": s.students.count(),
+            "student_count": stu_count,
             "practical_count": s.practicals.count(),
+            "submission_count": st_stat.get("total", 0),
+            "approved_count": st_stat.get("approved", 0),
+            "pending_count": st_stat.get("pending", 0),
         })
 
     events = []
@@ -1489,15 +1458,6 @@ def admin_overview(request):
             "role": "Faculty",
             "text": " was added as faculty",
         })
-    for r in classrooms:
-        who = (r.created_by.get_full_name() or r.created_by.username) if r.created_by else "Faculty"
-        events.append({
-            "at": r.created_at.isoformat(),
-            "icon": "board",
-            "who": who,
-            "role": "Faculty",
-            "text": f' created classroom “{r.name}”',
-        })
     for p in practicals:
         who = (p.created_by.get_full_name() or p.created_by.username) if p.created_by else "Faculty"
         events.append({
@@ -1507,8 +1467,8 @@ def admin_overview(request):
             "role": "Faculty",
             "text": f' {"published" if p.is_published else "saved"} the practical “{p.title}”',
         })
-    for m in submissions:
-        title = m.practical.title if m.practical else (m.practical_title_snapshot or "Practical")
+    for m in recent_subs:
+        title = m.practical.title if m.practical else "Archived Practical"
         if m.submitted_at:
             events.append({
                 "at": m.submitted_at.isoformat(),
@@ -1525,6 +1485,15 @@ def admin_overview(request):
                 "role": "Faculty",
                 "text": f' approved {(m.student.get_full_name() or m.student.username)}’s submission of “{title}”',
             })
+    for entry in LogEntry.objects.select_related("user").order_by("-action_time")[:15]:
+        who = (entry.user.get_full_name() or entry.user.username) if entry.user else "Admin"
+        events.append({
+            "at": entry.action_time.isoformat(),
+            "icon": "user",
+            "who": who,
+            "role": "Admin",
+            "text": f" {entry.change_message or entry.object_repr}",
+        })
     events.sort(key=lambda x: x["at"], reverse=True)
 
     return Response({
@@ -1536,39 +1505,227 @@ def admin_overview(request):
 
 @api_view(["GET"])
 @permission_classes([IsAdminRole])
+def admin_reports(request):
+    """Institution-wide department, batch, and subject completion statistics."""
+    dept_users = {
+        row["department_id"]: row
+        for row in User.objects.filter(department__isnull=False)
+        .values("department_id")
+        .annotate(
+            students=Count("id", filter=Q(role=User.Role.STUDENT)),
+            faculty=Count("id", filter=Q(role=User.Role.TEACHER)),
+        )
+    }
+    dept_subs = {
+        row["practical__subject__department_id"]: row
+        for row in Submission.objects.filter(practical__subject__department__isnull=False)
+        .values("practical__subject__department_id")
+        .annotate(
+            total=Count("id"),
+            approved=Count("id", filter=Q(status=Submission.Status.APPROVED)),
+            pending=Count("id", filter=Q(status=Submission.Status.SUBMITTED)),
+            correction=Count("id", filter=Q(status=Submission.Status.CORRECTION)),
+        )
+    }
+    dept_rows = []
+    for d in Department.objects.annotate(
+        batch_count=Count("batches", distinct=True),
+        subject_count=Count("subjects", distinct=True),
+    ):
+        u_stat = dept_users.get(d.id, {})
+        sub_stats = dept_subs.get(d.id, {})
+        dept_rows.append({
+            "department_id": d.id,
+            "code": d.code,
+            "name": d.name,
+            "batches": d.batch_count,
+            "subjects": d.subject_count,
+            "students": u_stat.get("students", 0),
+            "faculty": u_stat.get("faculty", 0),
+            "submissions_total": sub_stats.get("total", 0),
+            "submissions_approved": sub_stats.get("approved", 0),
+            "submissions_pending": sub_stats.get("pending", 0),
+            "submissions_correction": sub_stats.get("correction", 0),
+        })
+
+    batch_students = dict(
+        User.objects.filter(role=User.Role.STUDENT, batch__isnull=False)
+        .values("batch_id")
+        .annotate(c=Count("id"))
+        .values_list("batch_id", "c")
+    )
+    batch_subs = {
+        row["student__batch_id"]: row
+        for row in Submission.objects.filter(student__batch__isnull=False)
+        .values("student__batch_id")
+        .annotate(
+            total=Count("id"),
+            approved=Count("id", filter=Q(status=Submission.Status.APPROVED)),
+            pending=Count("id", filter=Q(status=Submission.Status.SUBMITTED)),
+        )
+    }
+    batch_rows = []
+    for b in Batch.objects.select_related("department").all():
+        sub_stats = batch_subs.get(b.id, {})
+        batch_rows.append({
+            "batch_id": b.id,
+            "name": b.name,
+            "department_code": b.department.code,
+            "semester": b.semester,
+            "students": batch_students.get(b.id, 0),
+            "submissions_total": sub_stats.get("total", 0),
+            "submissions_approved": sub_stats.get("approved", 0),
+            "submissions_pending": sub_stats.get("pending", 0),
+        })
+
+    return Response({"departments": dept_rows, "batches": batch_rows})
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
+def admin_activity(request):
+    """Unified administrative, academic, submission, and security activity feed."""
+    category = (request.query_params.get("category") or "all").lower().strip()
+    q = (request.query_params.get("q") or "").strip().lower()
+    items = []
+
+    if category in ("all", "admin"):
+        for entry in LogEntry.objects.select_related("user", "content_type").order_by("-action_time")[:100]:
+            actor = (entry.user.get_full_name() or entry.user.username) if entry.user else "System"
+            items.append({
+                "at": entry.action_time.isoformat(),
+                "category": "admin",
+                "icon": "user",
+                "who": actor,
+                "role": "Admin",
+                "text": f" {entry.change_message or entry.object_repr}",
+                "target": entry.object_repr,
+            })
+
+    if category in ("all", "academic"):
+        for d in Department.objects.order_by("-created_at")[:30]:
+            items.append({
+                "at": d.created_at.isoformat(),
+                "category": "academic",
+                "icon": "board",
+                "who": "Admin",
+                "role": "Admin",
+                "text": f" added department {d.code} – {d.name}",
+                "target": d.code,
+            })
+        for b in Batch.objects.select_related("department").order_by("-created_at")[:30]:
+            items.append({
+                "at": b.created_at.isoformat(),
+                "category": "academic",
+                "icon": "cal",
+                "who": "Admin",
+                "role": "Admin",
+                "text": f" created batch {b.department.code} · {b.name} (Sem {b.semester})",
+                "target": b.name,
+            })
+        for p in Practical.objects.select_related("subject", "created_by").order_by("-created_at")[:50]:
+            who = (p.created_by.get_full_name() or p.created_by.username) if p.created_by else "Faculty"
+            items.append({
+                "at": p.created_at.isoformat(),
+                "category": "academic",
+                "icon": "layers",
+                "who": who,
+                "role": "Faculty",
+                "text": f' {"published" if p.is_published else "saved"} practical “{p.title}” ({p.subject.code})',
+                "target": p.title,
+            })
+
+    if category in ("all", "submission"):
+        for m in Submission.objects.select_related("student", "practical", "approved_by").order_by("-updated_at")[:60]:
+            title = m.practical.title if m.practical else "Archived Practical"
+            if m.submitted_at:
+                items.append({
+                    "at": m.submitted_at.isoformat(),
+                    "category": "submission",
+                    "icon": "upload",
+                    "who": m.student.get_full_name() or m.student.username,
+                    "role": "Student",
+                    "text": f' submitted “{title}”',
+                    "target": title,
+                })
+            if m.approved_by and m.approved_at:
+                items.append({
+                    "at": m.approved_at.isoformat(),
+                    "category": "submission",
+                    "icon": "check",
+                    "who": m.approved_by.get_full_name() or m.approved_by.username,
+                    "role": "Faculty",
+                    "text": f' approved {(m.student.get_full_name() or m.student.username)}’s submission of “{title}”',
+                    "target": title,
+                })
+
+    if category in ("all", "security"):
+        flagged_kinds = [
+            ActivityEvent.Kind.PASTE_BLOCKED,
+            ActivityEvent.Kind.DROP_BLOCKED,
+            ActivityEvent.Kind.SECURE_ALERT,
+            ActivityEvent.Kind.RESTRICTED_KEY,
+            ActivityEvent.Kind.FULLSCREEN_EXIT,
+            ActivityEvent.Kind.PASTE,
+        ]
+        for ev in ActivityEvent.objects.filter(kind__in=flagged_kinds).select_related("submission__student", "submission__practical").order_by("-created_at")[:60]:
+            if ev.kind == ActivityEvent.Kind.PASTE and not (isinstance(ev.detail, dict) and ev.detail.get("blocked")):
+                continue
+            stu = ev.submission.student
+            title = ev.submission.practical.title if ev.submission.practical else "Practical"
+            items.append({
+                "at": ev.created_at.isoformat(),
+                "category": "security",
+                "icon": "doc",
+                "who": stu.get_full_name() or stu.username,
+                "role": "Student",
+                "text": f' triggered {ev.get_kind_display().lower()} in “{title}”',
+                "target": title,
+            })
+
+    if q:
+        items = [
+            it for it in items
+            if q in it["who"].lower() or q in it["text"].lower() or q in (it.get("target") or "").lower()
+        ]
+
+    items.sort(key=lambda x: x["at"], reverse=True)
+    if request.query_params.get("page") is not None:
+        return Response(paginate_collection(request, items, default_page_size=25))
+    return Response({"count": len(items), "results": items[:50]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
 def admin_user_detail(request, pk):
-    u = get_object_or_404(User.objects.select_related("department"), pk=pk)
+    u = get_object_or_404(User.objects.select_related("department", "batch"), pk=pk)
     if u.is_teacher:
-        rooms = Classroom.objects.filter(Q(teachers=u) | Q(created_by=u)).distinct().prefetch_related("practicals", "students")
+        taught_subjects = list(
+            Subject.objects.filter(memberships__user=u).select_related("department").prefetch_related("practicals")
+        )
         subs_taught = Submission.objects.filter(
-            Q(practical__classroom__in=rooms) | Q(practical__subject__teachers=u)
+            practical__subject__in=taught_subjects
         ).select_related("student", "practical", "approved_by").distinct()
-        practicals_created = Practical.objects.filter(created_by=u).select_related("classroom", "subject")
+        practicals_created = Practical.objects.filter(created_by=u).select_related("subject")
         return Response({
             "user": {
                 "id": u.id, "full_name": u.get_full_name() or u.username, "username": u.username,
                 "email": u.email, "role": u.role, "designation": u.designation or "Faculty",
-                "is_active": u.is_active, "department_name": u.department.name if u.department else "",
+                "status": u.status, "is_active": u.is_active,
+                "department_name": u.department.name if u.department else "",
             },
-            "classrooms": [
-                {
-                    "id": r.id, "name": r.name, "course_code": r.course_code,
-                    "subject_name": r.subject_name, "programme_code": r.programme_code,
-                    "batch": r.batch, "student_count": r.students.count(),
-                }
-                for r in rooms
-            ],
             "subjects": [
                 {
                     "id": s.id, "code": s.code, "name": s.name, "semester": s.semester,
                     "academic_year": s.academic_year, "department_code": s.department.code,
+                    "student_count": s.students.count(),
                 }
-                for s in Subject.objects.filter(assignments__user=u, assignments__role=SubjectAssignment.Role.TEACHER).select_related("department")
+                for s in taught_subjects
             ],
             "practicals_created": [
                 {
                     "id": p.id, "title": p.title,
-                    "code": p.classroom.course_code if p.classroom else (p.subject.code if p.subject else ""),
+                    "code": p.subject.code if p.subject else "",
                     "created_at": p.created_at,
                     "submission_count": p.submissions.count(),
                 }
@@ -1577,7 +1734,7 @@ def admin_user_detail(request, pk):
             "pending_reviews": [
                 {
                     "id": s.id, "student_name": s.student.get_full_name() or s.student.username,
-                    "practical_title": s.practical.title if s.practical else s.practical_title_snapshot,
+                    "practical_title": s.practical.title if s.practical else "Archived Practical",
                     "submitted_at": s.submitted_at,
                 }
                 for s in subs_taught if s.status == Submission.Status.SUBMITTED
@@ -1585,7 +1742,7 @@ def admin_user_detail(request, pk):
             "review_history": [
                 {
                     "id": s.id, "student_name": s.student.get_full_name() or s.student.username,
-                    "practical_title": s.practical.title if s.practical else s.practical_title_snapshot,
+                    "practical_title": s.practical.title if s.practical else "Archived Practical",
                     "status": s.status, "teacher_note": s.teacher_note,
                     "reviewed_at": s.approved_at or s.updated_at,
                 }
@@ -1594,8 +1751,9 @@ def admin_user_detail(request, pk):
         })
 
     # Student detail
-    rooms = list(Classroom.objects.filter(assignments__user=u, assignments__role=ClassroomAssignment.Role.STUDENT).select_related("programme").prefetch_related("practicals"))
-    subjects = list(Subject.objects.filter(assignments__user=u, assignments__role=SubjectAssignment.Role.STUDENT).select_related("department").prefetch_related("practicals"))
+    subjects = list(
+        Subject.objects.filter(memberships__user=u).select_related("department").prefetch_related("practicals")
+    )
     subs = list(
         Submission.objects.filter(student=u)
         .select_related("practical", "approved_by")
@@ -1605,31 +1763,6 @@ def admin_user_detail(request, pk):
 
     enrolled = []
     total_pracs, approved_pracs = 0, 0
-    for r in rooms:
-        pr = list(r.practicals.filter(is_published=True).order_by("experiment_no"))
-        total_pracs += len(pr)
-        done_here = sum(1 for p in pr if sub_by_prac.get(p.id) and sub_by_prac[p.id].status == Submission.Status.APPROVED)
-        approved_pracs += done_here
-        fac_names = [t.get_full_name() or t.username for t in r.teachers.all()]
-        enrolled.append({
-            "kind": "classroom",
-            "id": r.id,
-            "code": r.course_code,
-            "name": r.name,
-            "faculty": ", ".join(fac_names) or "Faculty",
-            "practicals": [
-                {
-                    "id": p.id, "title": p.title,
-                    "status": sub_by_prac[p.id].status if p.id in sub_by_prac else "not_started",
-                }
-                for p in pr
-            ],
-            "record_status": (
-                "No practicals defined yet"
-                if not pr
-                else ("Ready to generate (all practicals approved)" if done_here == len(pr) else f"Not ready · {done_here} of {len(pr)} practicals approved")
-            ),
-        })
     for s in subjects:
         pr = list(s.practicals.filter(is_published=True).order_by("experiment_no"))
         total_pracs += len(pr)
@@ -1640,7 +1773,7 @@ def admin_user_detail(request, pk):
             "id": s.id,
             "code": s.code,
             "name": s.name,
-            "faculty": ", ".join(t.get_full_name() or t.username for t in s.teachers.all()) or "No faculty assigned",
+            "faculty": ", ".join(t.get_full_name() or t.username for t in s.teachers) or "No faculty assigned",
             "practicals": [
                 {
                     "id": p.id, "title": p.title,
@@ -1659,9 +1792,12 @@ def admin_user_detail(request, pk):
         "user": {
             "id": u.id, "full_name": u.get_full_name() or u.username, "username": u.username,
             "email": u.email, "role": u.role, "roll_no": u.roll_no,
-            "batch": u.batch, "semester": u.semester,
+            "batch_id": u.batch_id,
+            "batch": u.batch.name if u.batch else "",
+            "semester": u.batch.semester if u.batch else None,
             "department_name": u.department.name if u.department else "",
             "department_code": u.department.code if u.department else "",
+            "status": u.status,
             "is_active": u.is_active,
         },
         "summary": {"total": total_pracs, "approved": approved_pracs},
@@ -1669,7 +1805,7 @@ def admin_user_detail(request, pk):
         "submissions": [
             {
                 "id": s.id,
-                "practical_title": s.practical.title if s.practical else s.practical_title_snapshot,
+                "practical_title": s.practical.title if s.practical else "Archived Practical",
                 "status": s.status,
                 "submitted_at": s.submitted_at or s.updated_at,
                 "approved_by": (s.approved_by.get_full_name() or s.approved_by.username) if s.approved_by else "",
@@ -1712,11 +1848,11 @@ def subject_report(request, subject_id):
 # Section-wise Question Management
 # ---------------------------------------------------------------------------
 def _teacher_can_access_section(user, section: QuestionSection) -> bool:
-    return user.is_admin_role or section.subject.teachers.filter(pk=user.pk).exists()
+    return user.is_admin_role or SubjectMembership.objects.filter(subject=section.subject, user=user).exists()
 
 
 def _student_enrolled_in_section(user, section: QuestionSection) -> bool:
-    return section.subject.students.filter(pk=user.pk).exists()
+    return SubjectMembership.objects.filter(subject=section.subject, user=user).exists()
 
 
 class QuestionSectionViewSet(viewsets.ModelViewSet):
@@ -1727,15 +1863,13 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = QuestionSection.objects.select_related("subject", "created_by", "approved_by").prefetch_related("questions")
+        qs = QuestionSection.objects.select_related("subject", "created_by").prefetch_related("questions")
         subject = self.request.query_params.get("subject")
         if subject:
-            qs = qs.filter(subject_id=subject)
+            qs = qs.filter(subject_id=_parse_int(subject, "subject"))
         if u.is_admin_role:
             return qs
-        if u.is_teacher:
-            return qs.filter(subject__teachers=u)
-        return qs.filter(subject__students=u)
+        return qs.filter(subject__memberships__user=u).distinct()
 
     def _require_teacher_access(self, section):
         u = self.request.user
@@ -1745,7 +1879,7 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         subject = serializer.validated_data["subject"]
         u = self.request.user
-        if u.is_student or not (u.is_admin_role or subject.teachers.filter(pk=u.pk).exists()):
+        if u.is_student or not (u.is_admin_role or SubjectMembership.objects.filter(subject=subject, user=u).exists()):
             raise PermissionDenied("You do not teach this subject.")
         serializer.save(created_by=u)
 
@@ -1757,47 +1891,6 @@ class QuestionSectionViewSet(viewsets.ModelViewSet):
         self._require_teacher_access(instance)
         instance.delete()
 
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def approve(self, request, pk=None):
-        section = self.get_object()
-        self._require_teacher_access(section)
-        if not section.all_questions_approved:
-            return Response(
-                {
-                    "detail": "All questions must be individually approved before approving the section.",
-                    "code": "questions_not_all_approved",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        section.status = ApprovalStatus.APPROVED
-        section.approved_by = request.user
-        section.approved_at = timezone.now()
-        section.rejection_reason = ""
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reject(self, request, pk=None):
-        section = self.get_object()
-        self._require_teacher_access(section)
-        section.status = ApprovalStatus.REJECTED
-        section.approved_by = None
-        section.approved_at = None
-        section.rejection_reason = str(request.data.get("reason", ""))[:1000]
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reset(self, request, pk=None):
-        section = self.get_object()
-        self._require_teacher_access(section)
-        section.status = ApprovalStatus.PENDING
-        section.approved_by = None
-        section.approved_at = None
-        section.rejection_reason = ""
-        section.save()
-        return Response(QuestionSectionSerializer(section).data)
-
 
 class SectionQuestionViewSet(viewsets.ModelViewSet):
     """CRUD for individual questions within a section."""
@@ -1807,15 +1900,13 @@ class SectionQuestionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = SectionQuestion.objects.select_related("section__subject", "approved_by")
+        qs = SectionQuestion.objects.select_related("section__subject")
         section = self.request.query_params.get("section")
         if section:
-            qs = qs.filter(section_id=section)
+            qs = qs.filter(section_id=_parse_int(section, "section"))
         if u.is_admin_role:
             return qs
-        if u.is_teacher:
-            return qs.filter(section__subject__teachers=u)
-        return qs.filter(section__subject__students=u)
+        return qs.filter(section__subject__memberships__user=u).distinct()
 
     def _require_teacher_access_to_section(self, section):
         u = self.request.user
@@ -1835,52 +1926,17 @@ class SectionQuestionViewSet(viewsets.ModelViewSet):
         self._require_teacher_access_to_section(instance.section)
         instance.delete()
 
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def approve(self, request, pk=None):
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.APPROVED
-        q.approved_by = request.user
-        q.approved_at = timezone.now()
-        q.rejection_reason = ""
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reject(self, request, pk=None):
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.REJECTED
-        q.approved_by = None
-        q.approved_at = None
-        q.rejection_reason = str(request.data.get("reason", ""))[:1000]
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
-    @action(detail=True, methods=["post"], permission_classes=[IsTeacherOrAdmin])
-    def reset(self, request, pk=None):
-        q = self.get_object()
-        self._require_teacher_access_to_section(q.section)
-        q.status = ApprovalStatus.PENDING
-        q.approved_by = None
-        q.approved_at = None
-        q.rejection_reason = ""
-        q.save()
-        return Response(SectionQuestionSerializer(q).data)
-
 
 @passthrough_conneg
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer, PDFRenderer, DocxRenderer])
 def download_section(request, pk):
-    section = get_object_or_404(QuestionSection.objects.select_related("subject", "approved_by"), pk=pk)
+    section = get_object_or_404(QuestionSection.objects.select_related("subject", "created_by"), pk=pk)
     u = request.user
     if u.is_student:
         if not _student_enrolled_in_section(u, section):
             raise PermissionDenied("You are not enrolled in this subject.")
-        if section.status != ApprovalStatus.APPROVED:
-            raise PermissionDenied({"detail": "This section is not yet approved for download.", "code": "section_not_approved"})
     else:
         if not _teacher_can_access_section(u, section):
             raise PermissionDenied("You do not teach this subject.")

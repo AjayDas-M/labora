@@ -1,14 +1,22 @@
-import re
+import io
 import logging
+import re
 import secrets
 
+from django.conf import settings
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth import authenticate
-from django.db import transaction
+from django.contrib.auth.models import update_last_login
+from django.contrib.contenttypes.models import ContentType
+from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -17,24 +25,43 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from labs.secure_browser import is_secure_browser_request
 
-from .excel_utils import SpreadsheetError, parse_spreadsheet
-from labs.models import ClassroomAssignment
-from .models import Batch, CollegeSettings, Department, Subject, SubjectAssignment, User
+from .excel_utils import SpreadsheetError, build_admin_import_template_xlsx, parse_spreadsheet
+from .models import Batch, CollegeSettings, Department, Subject, SubjectMembership, User
 from .permissions import IsAdminRole, IsTeacherOrAdmin, ReadOnlyOrAdmin
 from .serializers import (
     BatchSerializer,
     CollegeSettingsSerializer,
     DepartmentSerializer,
     MeSerializer,
+    SubjectMembershipSerializer,
     SubjectSerializer,
     UserSerializer,
     split_full_name,
 )
 
-from django.conf import settings
-from django.core.mail import send_mail
-import logging
-import secrets
+
+admin_logger = logging.getLogger("labora.admin")
+
+
+def log_admin_action(actor, obj, action_flag: int, message: str, model_cls=None, obj_id=None, obj_repr=None):
+    """Persist an administrative audit entry using Django's built-in LogEntry and server logger."""
+    if not actor or not getattr(actor, "is_authenticated", False):
+        return
+    cls = model_cls or (obj.__class__ if obj is not None else User)
+    oid = str(obj_id if obj_id is not None else (getattr(obj, "pk", "") or ""))
+    orepr = str(obj_repr if obj_repr is not None else (str(obj) if obj is not None else cls.__name__))[:200]
+    admin_logger.info("admin_action actor=%s flag=%s model=%s id=%s msg=%s", actor.username, action_flag, cls.__name__, oid, message)
+    try:
+        LogEntry.objects.create(
+            user_id=actor.pk,
+            content_type=ContentType.objects.get_for_model(cls),
+            object_id=oid[:200],
+            object_repr=orepr,
+            action_flag=action_flag,
+            change_message=message[:500],
+        )
+    except Exception:
+        admin_logger.exception("Failed to write LogEntry for %s", cls.__name__)
 
 
 class LoginThrottle(AnonRateThrottle):
@@ -52,13 +79,14 @@ def login(request):
         by_email = User.objects.filter(email__iexact=ident).first()
         if by_email is not None:
             user = authenticate(username=by_email.username, password=password)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.status == User.AccountStatus.DISABLED:
         return Response({"detail": "Invalid username or password."}, status=status.HTTP_401_UNAUTHORIZED)
-    if user.is_student and CollegeSettings.load().students_secure_browser_only and not is_secure_browser_request(request):
+    if user.is_student and CollegeSettings.load().secure_browser_enabled and not is_secure_browser_request(request):
         return Response(
             {"detail": "Students must sign in from the LABORA Secure Browser.", "code": "secure_browser_required"},
             status=status.HTTP_403_FORBIDDEN,
         )
+    update_last_login(None, user)
     refresh = RefreshToken.for_user(user)
     return Response({"access": str(refresh.access_token), "refresh": str(refresh), "user": MeSerializer(user).data})
 
@@ -76,45 +104,174 @@ def client_status(request):
     return Response({"secure_browser": is_secure_browser_request(request), "college_name": CollegeSettings.load().college_name})
 
 
+MAX_TEMPLATE_BYTES = 5 * 1024 * 1024
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+ALLOWED_LOGO_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def _parse_int(value, field_name: str = "id") -> int:
+    """Parse an integer strictly (rejects booleans, decimals, and non-numeric strings)."""
+    if isinstance(value, bool):
+        raise ValidationError({field_name: f"Invalid {field_name}: must be an integer."})
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        raise ValidationError({field_name: f"Invalid {field_name}: must be a whole integer."})
+    raw = str(value or "").strip()
+    if not raw or not re.fullmatch(r"-?\d+", raw):
+        raise ValidationError({field_name: f"Invalid {field_name}: must be an integer."})
+    return int(raw)
+
+
+def _parse_int_list(values, field_name: str = "ids") -> list[int]:
+    """Validate and parse a non-empty list of integers."""
+    if not isinstance(values, list) or not values:
+        raise ValidationError({"detail": f"Provide a non-empty list of {field_name}."})
+    return [_parse_int(v, field_name) for v in values]
+
+
+def _parse_semester(value, field_name: str = "semester") -> int:
+    """Parse and enforce academic semester range 1..10."""
+    sem = _parse_int(value, field_name)
+    if sem < 1 or sem > 10:
+        raise ValidationError({field_name: "Semester must be between 1 and 10."})
+    return sem
+
+
+def paginate_collection(request, items, serialize_fn=None, default_page_size: int = 20):
+    """Optionally paginate a QuerySet or sequence when ?page= is passed."""
+    page_param = request.query_params.get("page")
+    if page_param is None:
+        return serialize_fn(items) if serialize_fn else items
+    try:
+        page = max(1, int(page_param))
+        page_size = min(100, max(1, int(request.query_params.get("page_size", default_page_size))))
+    except ValueError:
+        raise ValidationError({"detail": "Invalid pagination parameters."})
+    total = items.count() if hasattr(items, "count") and callable(items.count) and not isinstance(items, (list, tuple)) else len(items)
+    start = (page - 1) * page_size
+    sliced = items[start:start + page_size]
+    return {
+        "count": total,
+        "page": page,
+        "page_size": page_size,
+        "results": serialize_fn(sliced) if serialize_fn else list(sliced),
+    }
+
+
+def _handle_docx_template_request(request, cs: CollegeSettings, field_name: str, kind: str, response_serializer_fn):
+    """Shared GET/DELETE/POST DOCX template management on CollegeSettings."""
+    if request.method == "GET":
+        f_obj = getattr(cs, field_name)
+        if not f_obj:
+            return Response({"detail": f"No {kind} template uploaded." if kind else "No template uploaded."}, status=status.HTTP_404_NOT_FOUND)
+        fname = f_obj.name.rsplit("/", 1)[-1]
+        return FileResponse(f_obj.open("rb"), as_attachment=True, filename=fname)
+
+    if request.method == "DELETE":
+        f_obj = getattr(cs, field_name)
+        if f_obj:
+            f_obj.delete(save=False)
+        setattr(cs, field_name, None)
+        cs.save(update_fields=[field_name])
+        return Response(response_serializer_fn())
+
+    f = request.FILES.get("file") or request.FILES.get(field_name)
+    if not f:
+        return Response({"detail": "Upload a Word document (.docx) as 'file'."}, status=status.HTTP_400_BAD_REQUEST)
+    if getattr(f, "size", 0) == 0:
+        return Response({"detail": "Uploaded template file is empty."}, status=status.HTTP_400_BAD_REQUEST)
+    if getattr(f, "size", 0) > MAX_TEMPLATE_BYTES:
+        return Response({"detail": "Template file exceeds the 5 MB limit."}, status=status.HTTP_400_BAD_REQUEST)
+    fname = (f.name or "").lower()
+    if not (fname.endswith(".docx") or fname.endswith(".doc")):
+        return Response(
+            {"detail": "Unsupported file type. Please upload a Word document (.doc or .docx)."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if fname.endswith(".docx"):
+        try:
+            from docx import Document as _DocxDoc
+            _DocxDoc(f)
+            f.seek(0)
+        except Exception:
+            return Response(
+                {"detail": "The uploaded file is not a valid .docx Word document."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    old_file = getattr(cs, field_name)
+    if old_file:
+        old_file.delete(save=False)
+    setattr(cs, field_name, f)
+    cs.save(update_fields=[field_name])
+    log_admin_action(request.user, cs, CHANGE, f"Uploaded {kind} template ({f.name})")
+    return Response(response_serializer_fn())
+
+
+def _resend_pending_invitation(user: User, request, is_faculty: bool):
+    """Regenerate and dispatch activation invitation when pending or expired."""
+    token = user.resend_activation_invitation()
+    _send_invitation_email(user, token, request, is_faculty=is_faculty)
+
+
 class DepartmentViewSet(viewsets.ModelViewSet):
-    queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
     permission_classes = [ReadOnlyOrAdmin]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
-    @action(detail=True, methods=["get", "post", "delete"], url_path="template", permission_classes=[IsAuthenticated])
-    def template(self, request, pk=None):
+    def get_queryset(self):
+        qs = Department.objects.all()
+        q = (self.request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(code__icontains=q))
+        return qs
+
+    def perform_create(self, serializer):
+        try:
+            dept = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A department with this code already exists."})
+        log_admin_action(self.request.user, dept, ADDITION, f"Created department {dept.code}")
+
+    def perform_update(self, serializer):
+        try:
+            dept = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A department with this code already exists."})
+        log_admin_action(self.request.user, dept, CHANGE, f"Updated department {dept.code}")
+
+    def destroy(self, request, *args, **kwargs):
         dept = self.get_object()
-        if request.method == "GET":
-            if not dept.record_template:
-                return Response({"detail": "No template uploaded for this programme."}, status=status.HTTP_404_NOT_FOUND)
-            fname = dept.record_template.name.rsplit("/", 1)[-1]
-            return FileResponse(dept.record_template.open("rb"), as_attachment=True, filename=fname)
-
-        if not (request.user.is_admin_role or request.user.is_teacher):
-            return Response({"detail": "Only admin or faculty can manage templates."}, status=status.HTTP_403_FORBIDDEN)
-
-        if request.method == "DELETE":
-            if dept.record_template:
-                dept.record_template.delete(save=False)
-            dept.record_template = None
-            dept.template_uploaded_at = None
-            dept.save(update_fields=["record_template", "template_uploaded_at"])
-            return Response(DepartmentSerializer(dept).data)
-
-        f = request.FILES.get("file") or request.FILES.get("record_template")
-        if not f:
-            return Response({"detail": "Upload a Word document (.doc or .docx) as 'file'."}, status=status.HTTP_400_BAD_REQUEST)
-        fname = (f.name or "").lower()
-        if not (fname.endswith(".docx") or fname.endswith(".doc")):
+        force = str(request.query_params.get("force", "")).lower() in ("1", "true", "yes")
+        if not force and (dept.batches.exists() or dept.subjects.exists()):
             return Response(
-                {"detail": "Unsupported file type. Please choose a Word document (.doc or .docx)."},
+                {
+                    "detail": (
+                        f"Department '{dept.code}' has {dept.batches.count()} batch(es) and "
+                        f"{dept.subjects.count()} subject(s). Pass ?force=true to delete and cascade."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        dept.record_template = f
-        dept.template_uploaded_at = timezone.now()
-        dept.save()
-        return Response(DepartmentSerializer(dept).data)
+        dept_id, dept_repr, dept_code = dept.pk, str(dept), dept.code
+        resp = super().destroy(request, *args, **kwargs)
+        log_admin_action(request.user, None, DELETION, f"Deleted department {dept_code}", model_cls=Department, obj_id=dept_id, obj_repr=dept_repr)
+        return resp
+
+    @action(detail=True, methods=["get", "post", "delete"], url_path="template", permission_classes=[IsAuthenticated])
+    def template(self, request, pk=None):
+        """Compatibility endpoint delegating lab record template management to CollegeSettings."""
+        dept = self.get_object()
+        cs = CollegeSettings.load()
+        if request.method != "GET" and not (request.user.is_admin_role or request.user.is_teacher):
+            return Response({"detail": "Only admin or faculty can manage templates."}, status=status.HTTP_403_FORBIDDEN)
+
+        def _dept_payload():
+            data = DepartmentSerializer(dept).data
+            data["has_record_template"] = bool(cs.record_template)
+            return data
+
+        return _handle_docx_template_request(request, cs, "record_template", "record", _dept_payload)
 
 
 class BatchViewSet(viewsets.ModelViewSet):
@@ -122,23 +279,96 @@ class BatchViewSet(viewsets.ModelViewSet):
     permission_classes = [ReadOnlyOrAdmin]
 
     def get_queryset(self):
-        existing = set(Batch.objects.values_list("name", "department_id"))
-        student_combos = (
-            User.objects.filter(role=User.Role.STUDENT, department__isnull=False)
-            .exclude(batch="")
-            .values("batch", "department_id", "semester")
-            .distinct()
+        qs = Batch.objects.select_related("department").annotate(
+            _student_count=Count("users", filter=Q(users__role=User.Role.STUDENT))
         )
-        to_create = []
-        for c in student_combos:
-            if (c["batch"], c["department_id"]) not in existing:
-                to_create.append(
-                    Batch(name=c["batch"], department_id=c["department_id"], semester=c["semester"] or 1)
-                )
-                existing.add((c["batch"], c["department_id"]))
-        if to_create:
-            Batch.objects.bulk_create(to_create, ignore_conflicts=True)
-        return Batch.objects.select_related("department").all()
+        dept = self.request.query_params.get("department")
+        if dept:
+            qs = qs.filter(department_id=_parse_int(dept, "department"))
+        subject_id = self.request.query_params.get("subject")
+        if subject_id:
+            qs = qs.filter(subject_memberships__subject_id=_parse_int(subject_id, "subject"))
+        sem = self.request.query_params.get("semester")
+        if sem:
+            qs = qs.filter(semester=_parse_semester(sem, "semester"))
+        name = (self.request.query_params.get("name") or "").strip()
+        if name:
+            qs = qs.filter(name__iexact=name)
+        q = (self.request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(department__code__icontains=q) | Q(department__name__icontains=q))
+        return qs
+
+    def perform_create(self, serializer):
+        try:
+            batch = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "This batch already exists for the selected department and semester."})
+        log_admin_action(self.request.user, batch, ADDITION, f"Created batch {batch}")
+
+    def perform_update(self, serializer):
+        try:
+            batch = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "This batch already exists for the selected department and semester."})
+        log_admin_action(self.request.user, batch, CHANGE, f"Updated batch {batch}")
+
+    def destroy(self, request, *args, **kwargs):
+        batch = self.get_object()
+        force = str(request.query_params.get("force", "")).lower() in ("1", "true", "yes")
+        stu_count = batch.users.filter(role=User.Role.STUDENT).count()
+        if not force and stu_count > 0:
+            return Response(
+                {
+                    "detail": f"Batch '{batch.name}' has {stu_count} assigned student(s). Pass ?force=true to unlink and delete."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        bid, brepr = batch.pk, str(batch)
+        resp = super().destroy(request, *args, **kwargs)
+        log_admin_action(request.user, None, DELETION, f"Deleted batch {brepr}", model_cls=Batch, obj_id=bid, obj_repr=brepr)
+        return resp
+
+    @action(detail=True, methods=["get"], permission_classes=[IsAdminRole])
+    def students(self, request, pk=None):
+        batch = self.get_object()
+        qs = batch.users.filter(role=User.Role.STUDENT).select_related("department", "batch").order_by("roll_no", "username")
+        return Response(UserSerializer(qs, many=True).data)
+
+    @action(detail=True, methods=["post"], url_path="assign-students", permission_classes=[IsAdminRole])
+    def assign_students(self, request, pk=None):
+        batch = self.get_object()
+        student_ids = _parse_int_list(request.data.get("student_ids"), "student_ids")
+        with transaction.atomic():
+            updated = User.objects.filter(pk__in=student_ids, role=User.Role.STUDENT).update(
+                batch=batch,
+                department=batch.department,
+            )
+        batch = self.get_queryset().get(pk=batch.pk)
+        log_admin_action(request.user, batch, CHANGE, f"Assigned {updated} student(s) to batch {batch}")
+        return Response({"assigned": updated, "batch": BatchSerializer(batch).data})
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAdminRole])
+    def promote(self, request, pk=None):
+        batch = self.get_object()
+        target = request.data.get("semester")
+        if target not in (None, ""):
+            next_sem = _parse_semester(target, "semester")
+        else:
+            next_sem = batch.semester + 1
+            if next_sem < 1 or next_sem > 10:
+                return Response({"detail": "Semester must be between 1 and 10."}, status=status.HTTP_400_BAD_REQUEST)
+        batch.semester = next_sem
+        try:
+            batch.full_clean()
+            batch.save(update_fields=["semester"])
+        except IntegrityError:
+            return Response(
+                {"detail": "A batch with this department, name, and semester already exists."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        log_admin_action(request.user, batch, CHANGE, f"Promoted batch {batch.name} to semester {next_sem}")
+        return Response(BatchSerializer(batch).data)
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
@@ -147,25 +377,130 @@ class SubjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Subject.objects.select_related("department", "batch_ref").prefetch_related("teachers", "students")
-        if u.is_admin_role:
-            return qs
-        if u.is_teacher:
-            return qs.filter(teachers=u)
-        return qs.filter(students=u)
+        qs = Subject.objects.select_related("department").prefetch_related("memberships__user")
+        if not u.is_admin_role:
+            qs = qs.filter(memberships__user=u).distinct()
+        dept = self.request.query_params.get("department")
+        if dept:
+            qs = qs.filter(department_id=_parse_int(dept, "department"))
+        sem = self.request.query_params.get("semester")
+        if sem:
+            qs = qs.filter(semester=_parse_semester(sem, "semester"))
+        year = (self.request.query_params.get("academic_year") or "").strip()
+        if year:
+            qs = qs.filter(academic_year__iexact=year)
+        q = (self.request.query_params.get("q") or self.request.query_params.get("search") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
+        return qs
+
+    def list(self, request, *args, **kwargs):
+        qs = self.filter_queryset(self.get_queryset())
+        return Response(paginate_collection(request, qs, lambda items: self.get_serializer(items, many=True).data))
+
+    def perform_create(self, serializer):
+        try:
+            subj = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A subject with this code already exists for this semester and academic year."})
+        log_admin_action(self.request.user, subj, ADDITION, f"Created subject {subj.code}")
+
+    def perform_update(self, serializer):
+        try:
+            subj = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A subject with this code already exists for this semester and academic year."})
+        log_admin_action(self.request.user, subj, CHANGE, f"Updated subject {subj.code}")
+
+    def perform_destroy(self, instance):
+        sid, srepr, scode = instance.pk, str(instance), instance.code
+        instance.delete()
+        log_admin_action(self.request.user, None, DELETION, f"Deleted subject {scode}", model_cls=Subject, obj_id=sid, obj_repr=srepr)
+
+    @action(detail=True, methods=["get"], permission_classes=[IsTeacherOrAdmin])
+    def members(self, request, pk=None):
+        subject = self.get_object()
+        if not request.user.is_admin_role and not SubjectMembership.objects.filter(subject=subject, user=request.user).exists():
+            return Response({"detail": "You do not have access to this subject."}, status=status.HTTP_403_FORBIDDEN)
+        qs = subject.memberships.select_related("user").order_by("user__role", "user__roll_no", "user__username")
+        role = request.query_params.get("role")
+        if role:
+            qs = qs.filter(user__role=User.Role.TEACHER if role == "faculty" else role)
+        return Response(SubjectMembershipSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdminRole])
     def enroll(self, request, pk=None):
-        """Enroll students by username or roll number: {"students": ["21MCA01", ...]}"""
+        """Enroll students by student_ids or username/roll_no: {"students": ["21MCA01", ...], "student_ids": [1, 2]}."""
         subject = self.get_object()
-        ids = [s.strip() for s in request.data.get("students", []) if str(s).strip()]
-        found = list(User.objects.filter(role=User.Role.STUDENT).filter(username__in=ids)) + list(
-            User.objects.filter(role=User.Role.STUDENT, roll_no__in=ids)
-        )
-        for u in found:
-            subject.add_student(u)
-        matched = {u.username for u in found} | {u.roll_no for u in found}
-        return Response({"enrolled": len(set(found)), "not_found": [i for i in ids if i not in matched]})
+        raw_student_ids = request.data.get("student_ids")
+        if raw_student_ids not in (None, []):
+            student_ids = _parse_int_list(raw_student_ids, "student_ids")
+        else:
+            student_ids = []
+        raw_students = request.data.get("students", [])
+        if raw_students is None:
+            raw_students = []
+        if not isinstance(raw_students, list):
+            return Response({"detail": "'students' must be a list."}, status=status.HTTP_400_BAD_REQUEST)
+        ids = [str(s).strip() for s in raw_students if str(s).strip()]
+
+        enrolled_users = set()
+        with transaction.atomic():
+            if student_ids:
+                for st in User.objects.filter(pk__in=student_ids, role=User.Role.STUDENT):
+                    subject.add_student(st)
+                    enrolled_users.add(st.id)
+            if ids:
+                found = list(User.objects.filter(role=User.Role.STUDENT, username__in=ids)) + list(
+                    User.objects.filter(role=User.Role.STUDENT, roll_no__in=ids)
+                )
+                for u in found:
+                    subject.add_student(u)
+                    enrolled_users.add(u.id)
+                matched = {u.username for u in found} | {u.roll_no for u in found}
+                not_found = [i for i in ids if i not in matched]
+            else:
+                not_found = []
+
+        return Response({"enrolled": len(enrolled_users), "not_found": not_found})
+
+    @action(detail=True, methods=["post"], url_path="enroll-batch", permission_classes=[IsAdminRole])
+    def enroll_batch(self, request, pk=None):
+        """Bulk-enroll all active students of a Batch into this subject."""
+        subject = self.get_object()
+        batch_id = request.data.get("batch_id")
+        if batch_id in (None, ""):
+            return Response({"detail": "batch_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        batch = get_object_or_404(Batch, pk=_parse_int(batch_id, "batch_id"))
+        students = list(batch.users.filter(role=User.Role.STUDENT, is_active=True))
+        with transaction.atomic():
+            existing = set(
+                SubjectMembership.objects.filter(subject=subject, user_id__in=[s.id for s in students])
+                .values_list("user_id", flat=True)
+            )
+            to_create = [
+                SubjectMembership(subject=subject, user=s)
+                for s in students
+                if s.id not in existing
+            ]
+            if to_create:
+                SubjectMembership.objects.bulk_create(to_create, ignore_conflicts=True)
+        log_admin_action(request.user, subject, CHANGE, f"Enrolled {len(to_create)} student(s) from batch {batch.name} into {subject.code}")
+        return Response({
+            "enrolled": len(to_create),
+            "already_enrolled": len(existing),
+            "total_batch_students": len(students),
+        })
+
+    @action(detail=True, methods=["post"], url_path="remove-student", permission_classes=[IsAdminRole])
+    def remove_student(self, request, pk=None):
+        subject = self.get_object()
+        student_id = request.data.get("student_id")
+        if student_id in (None, ""):
+            return Response({"detail": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        st = get_object_or_404(User, pk=_parse_int(student_id, "student_id"), role=User.Role.STUDENT)
+        subject.remove_student(st)
+        return Response({"removed": True, "student_id": st.id})
 
     @action(detail=True, methods=["post"], url_path="faculty", permission_classes=[IsAdminRole])
     def manage_faculty(self, request, pk=None):
@@ -175,16 +510,17 @@ class SubjectViewSet(viewsets.ModelViewSet):
         faculty_id = request.data.get("faculty_id")
         if op == "clear":
             subject.clear_teachers()
-        elif op == "remove" and faculty_id:
-            fac = get_object_or_404(User, pk=faculty_id, role=User.Role.TEACHER)
+        elif op == "remove" and faculty_id not in (None, ""):
+            fac = get_object_or_404(User, pk=_parse_int(faculty_id, "faculty_id"), role=User.Role.TEACHER)
             subject.remove_teacher(fac)
-        elif op == "add" and faculty_id:
-            fac = User.objects.filter(pk=faculty_id, role=User.Role.TEACHER).first()
+        elif op == "add" and faculty_id not in (None, ""):
+            fac = User.objects.filter(pk=_parse_int(faculty_id, "faculty_id"), role=User.Role.TEACHER).first()
             if not fac:
                 return Response({"detail": "Faculty member not found."}, status=status.HTTP_404_NOT_FOUND)
             subject.add_teacher(fac)
         else:
             return Response({"detail": "Invalid faculty assignment operation."}, status=status.HTTP_400_BAD_REQUEST)
+        log_admin_action(request.user, subject, CHANGE, f"Updated faculty assignment ({op}) for {subject.code}")
         return Response(SubjectSerializer(subject, context={"request": request}).data)
 
 
@@ -203,10 +539,10 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
 
     batches = list(Batch.objects.select_related("department").all())
     default_batch = None
-    if default_batch_id:
+    if default_batch_id not in (None, ""):
         try:
-            default_batch = Batch.objects.select_related("department").get(pk=default_batch_id)
-        except (Batch.DoesNotExist, ValueError):
+            default_batch = Batch.objects.select_related("department").get(pk=int(default_batch_id))
+        except (Batch.DoesNotExist, ValueError, TypeError):
             pass
 
     depts = {d.code.upper(): d for d in Department.objects.all()}
@@ -233,6 +569,7 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
         c_name = find_col([r"name"], 0)
         c_email = find_col([r"mail"], 1)
         c_role = find_col([r"design|role|position|title"], 2)
+        c_dept = find_col([r"dept|department|prog"], -1)
         c_user = find_col([r"user"], -1)
         c_pw = find_col([r"pass"], -1)
         if has_header:
@@ -246,6 +583,8 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
             name = cell(c_name)
             email = cell(c_email).lower()
             designation = cell(c_role)
+            dept_txt = cell(c_dept)
+            dept = depts.get(dept_txt.upper()) or depts_by_name.get(dept_txt.lower())
             uname = (cell(c_user) or email).lower()
             pw = cell(c_pw)
             if not any([name, email, designation, uname]):
@@ -263,7 +602,9 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
                 seen_keys.add(email)
             parsed.append({
                 "row": r_idx, "name": name, "email": email, "username": uname,
-                "designation": designation or "Faculty", "password": pw, "status": st, "message": msg,
+                "designation": designation or "Faculty",
+                "department_id": dept.id if dept else None,
+                "password": pw, "status": st, "message": msg,
             })
         return {"error": "", "rows": parsed}
 
@@ -337,7 +678,18 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
             st, msg = "miss", "No batch selected"
         elif (roll_no and roll_no.lower() in existing_rolls) or (email and email in existing_emails) or (uname and uname in existing_usernames):
             st, msg = "dup", "Already exists"
+        parsed_sem = None
+        if sem_txt:
+            if re.fullmatch(r"-?\d+", sem_txt):
+                parsed_sem = int(sem_txt)
+                if parsed_sem < 1 or parsed_sem > 10:
+                    st, msg = "miss", "Semester must be between 1 and 10"
+            else:
+                st, msg = "miss", "Semester must be between 1 and 10"
         else:
+            parsed_sem = matched_batch.semester if matched_batch else None
+
+        if st == "ok":
             dup_key = (roll_no or uname).lower()
             if dup_key in seen_keys:
                 st, msg = "dup", "Duplicate in file"
@@ -356,7 +708,7 @@ def _parse_admin_import_rows(rows: list[list[str]], kind: str, default_batch_id=
             "batch_name": matched_batch.name if matched_batch else batch_txt,
             "batch_label": batch_label,
             "department_id": dept.id if dept else None,
-            "semester": int(sem_txt) if sem_txt.isdigit() else (matched_batch.semester if matched_batch else None),
+            "semester": parsed_sem,
             "password": pw,
             "status": st,
             "message": msg,
@@ -370,39 +722,94 @@ class UserViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        qs = User.objects.select_related("department").order_by("role", "roll_no", "username")
+        qs = User.objects.select_related("department", "batch").order_by("role", "roll_no", "username")
         role = self.request.query_params.get("role")
         if role:
             qs = qs.filter(role=User.Role.TEACHER if role == "faculty" else role)
         batch = self.request.query_params.get("batch")
         if batch:
-            qs = qs.filter(batch=batch)
+            if str(batch).isdigit():
+                qs = qs.filter(batch_id=int(batch))
+            else:
+                qs = qs.filter(batch__name=batch)
         dept = self.request.query_params.get("department")
         if dept:
-            qs = qs.filter(department_id=dept)
+            qs = qs.filter(department_id=_parse_int(dept, "department"))
+        subject_id = self.request.query_params.get("subject")
+        if subject_id:
+            qs = qs.filter(subject_memberships__subject_id=_parse_int(subject_id, "subject"))
         sem = self.request.query_params.get("semester")
         if sem:
-            qs = qs.filter(semester=sem)
+            qs = qs.filter(batch__semester=_parse_semester(sem, "semester"))
+        acc_status = (self.request.query_params.get("status") or "").strip()
+        if acc_status:
+            qs = qs.filter(status=acc_status)
+        is_act = self.request.query_params.get("is_active")
+        if is_act in ("true", "1", "false", "0"):
+            qs = qs.filter(is_active=is_act in ("true", "1"))
+        q = (self.request.query_params.get("q") or self.request.query_params.get("search") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(username__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+                | Q(email__icontains=q)
+                | Q(roll_no__icontains=q)
+                | Q(designation__icontains=q)
+            )
         return qs
+
+    def list(self, request, *args, **kwargs):
+        qs = self.filter_queryset(self.get_queryset())
+        return Response(paginate_collection(request, qs, lambda items: self.get_serializer(items, many=True).data))
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        
-        # For new users created by admin, set pending activation and send invitation
-        if user.role in [User.Role.TEACHER, User.Role.STUDENT]:
-            user.status = User.AccountStatus.PENDING_ACTIVATION
-            user.generate_activation_token()
-            user.save(update_fields=['status', 'activation_token', 'activation_token_expires', 'activation_token_used'])
-            # Send activation invitation email
-            try:
-                user.resend_activation_invitation(request.build_absolute_uri('/'))
-            except Exception:
-                # In development, email errors are logged but shouldn't fail the request
-                pass
-        
+        has_password = bool((request.data.get("password") or "").strip())
+        try:
+            user = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A user with this username or email already exists."})
+
+        if has_password:
+            log_admin_action(request.user, user, ADDITION, f"Created {user.role_label.lower()} {user.username}")
+        elif user.role in [User.Role.TEACHER, User.Role.STUDENT]:
+            token = user.generate_activation_token()
+            _send_invitation_email(user, token, request, is_faculty=user.is_teacher)
+            log_admin_action(request.user, user, ADDITION, f"Invited {user.role_label.lower()} {user.email or user.username}")
+
         return Response(self.get_serializer(user).data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.pk == request.user.pk:
+            raw_role = request.data.get("role")
+            if raw_role not in (None, ""):
+                norm_role = User.Role.TEACHER if str(raw_role).lower() == "faculty" else str(raw_role).lower()
+                if norm_role != instance.role:
+                    return Response(
+                        {"detail": "You cannot change your own role."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+            if "is_active" in request.data and request.data.get("is_active") in (False, "false", "False", "0", 0):
+                return Response(
+                    {"detail": "You cannot deactivate your own account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if str(request.data.get("status") or "").lower() == User.AccountStatus.DISABLED:
+                return Response(
+                    {"detail": "You cannot deactivate your own account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        try:
+            user = serializer.save()
+        except IntegrityError:
+            raise ValidationError({"detail": "A user with this username or email already exists."})
+        log_admin_action(self.request.user, user, CHANGE, f"Updated user {user.username}")
 
     @action(detail=True, methods=["post"], url_path="toggle-active")
     def toggle_active(self, request, pk=None):
@@ -410,45 +817,79 @@ class UserViewSet(viewsets.ModelViewSet):
         if user.pk == request.user.pk:
             return Response({"detail": "You cannot deactivate your own account."}, status=status.HTTP_400_BAD_REQUEST)
         user.is_active = not user.is_active
-        user.save(update_fields=["is_active"])
+        if not user.is_active:
+            user.status = User.AccountStatus.DISABLED
+        elif user.status == User.AccountStatus.DISABLED:
+            user.status = User.AccountStatus.ACTIVE if user.has_usable_password() else User.AccountStatus.PENDING_ACTIVATION
+        user.save(update_fields=["is_active", "status"])
+        log_admin_action(request.user, user, CHANGE, f"{'Activated' if user.is_active else 'Deactivated'} user {user.username}")
         return Response(UserSerializer(user).data)
 
     def destroy(self, request, *args, **kwargs):
         user = self.get_object()
-        
-        # Prevent admin from deleting themselves
+
         if user.pk == request.user.pk:
             return Response({"detail": "You cannot delete your own account."}, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Prevent deleting the last admin
+
         if user.is_admin_role:
             admin_count = User.objects.filter(role=User.Role.ADMIN).count()
             if admin_count <= 1:
                 return Response({"detail": "Cannot delete the last admin account."}, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Get faculty info for response
-        is_faculty = user.is_teacher
-        faculty_name = user.get_full_name() or user.username
-        faculty_email = user.email
-        
-        # Clear many-to-many relationships (Subject.teachers, Classroom.teachers)
-        # The ForeignKey fields (created_by) have SET_NULL, so they'll be set to NULL automatically
-        if is_faculty:
-            SubjectAssignment.objects.filter(user=user, role=SubjectAssignment.Role.TEACHER).delete()
-            ClassroomAssignment.objects.filter(user=user, role=ClassroomAssignment.Role.TEACHER).delete()
-            user.created_classrooms.update(created_by=None)
-            user.created_practicals.update(created_by=None)
-            user.created_sections.update(created_by=None)
-            user.approved_submissions.update(approved_by=None)
-            user.approved_sections.update(approved_by=None)
-            user.approved_questions.update(approved_by=None)
-        
-        # Delete the user
+
+        role_lbl = user.role_label
+        full_name = user.get_full_name() or user.username
+        email = user.email
+        uid, urepr = user.pk, str(user)
+
+        SubjectMembership.objects.filter(user=user).delete()
         user.delete()
-        
+        log_admin_action(request.user, None, DELETION, f"Deleted {role_lbl.lower()} {full_name} ({email})", model_cls=User, obj_id=uid, obj_repr=urepr)
+
         return Response({
-            "detail": f"Faculty member '{faculty_name}' ({faculty_email}) has been permanently deleted."
+            "detail": f"{role_lbl} '{full_name}' ({email}) has been permanently deleted."
         }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="resend-invitation")
+    def resend_invitation(self, request, pk=None):
+        user = self.get_object()
+        if user.status not in (User.AccountStatus.PENDING_ACTIVATION, User.AccountStatus.INVITATION_EXPIRED):
+            return Response(
+                {"detail": "Account is already active or not pending activation."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        _resend_pending_invitation(user, request, is_faculty=user.is_teacher)
+        return Response({"detail": "Activation invitation resent successfully."})
+
+    @action(detail=False, methods=["post"], url_path="bulk-status")
+    def bulk_status(self, request):
+        user_ids = _parse_int_list(request.data.get("user_ids"), "user_ids")
+        is_active = bool(request.data.get("is_active", True))
+        target_ids = [uid for uid in user_ids if uid != request.user.pk]
+        with transaction.atomic():
+            if is_active:
+                updated = User.objects.filter(pk__in=target_ids).update(
+                    is_active=True,
+                    status=User.AccountStatus.ACTIVE,
+                )
+            else:
+                updated = User.objects.filter(pk__in=target_ids).update(
+                    is_active=False,
+                    status=User.AccountStatus.DISABLED,
+                )
+        return Response({"updated": updated, "is_active": is_active})
+
+    @action(detail=False, methods=["get"], url_path="import-template")
+    def import_template(self, request):
+        kind = (request.query_params.get("kind") or "student").lower()
+        data = build_admin_import_template_xlsx(kind=kind)
+        fname = "labora-faculty-template.xlsx" if kind == "faculty" else "labora-students-template.xlsx"
+        resp = FileResponse(
+            io.BytesIO(data),
+            as_attachment=True,
+            filename=fname,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        return resp
 
     @action(detail=False, methods=["post"], url_path="import-preview")
     def import_preview(self, request):
@@ -502,35 +943,35 @@ class UserViewSet(viewsets.ModelViewSet):
                         email=row["email"],
                         role=User.Role.TEACHER,
                         designation=row["designation"],
+                        department_id=row.get("department_id"),
                         status=User.AccountStatus.PENDING_ACTIVATION,
                     )
-                    u.set_unusable_password()
-                    u.save()
-                    u.generate_activation_token()
-                    # Send activation invitation email
-                    try:
-                        u.resend_activation_invitation(request.build_absolute_uri('/'))
-                    except Exception:
-                        pass
+                    if row.get("password"):
+                        u.set_password(row["password"])
+                        u.status = User.AccountStatus.ACTIVE
+                        u.save()
+                    else:
+                        u.set_unusable_password()
+                        u.save()
+                        token = u.generate_activation_token()
+                        _send_invitation_email(u, token, request, is_faculty=True)
                     created += 1
                 else:
-                    # Check if student already exists by email
                     existing_student = User.objects.filter(email__iexact=row["email"], role=User.Role.STUDENT).first()
                     if existing_student:
                         skipped += 1
-                        errors.append(f"Row {row['row']}: Student with email {row['email']} already exists. Use classroom enrollment to add to classrooms.")
+                        errors.append(f"Row {row['row']}: Student with email {row['email']} already exists.")
                         continue
-                    
+
                     fn = row["first_name"]
                     ln = row["last_name"]
                     if not fn and row["name"]:
                         fn, ln = split_full_name(row["name"])
                     batch_obj = None
-                    if row["batch_name"] and row["department_id"]:
-                        try:
-                            batch_obj = Batch.objects.get(name=row["batch_name"], department_id=row["department_id"])
-                        except Batch.DoesNotExist:
-                            pass
+                    if row["batch_id"]:
+                        batch_obj = Batch.objects.filter(pk=row["batch_id"]).first()
+                    elif row["batch_name"] and row["department_id"]:
+                        batch_obj = Batch.objects.filter(name=row["batch_name"], department_id=row["department_id"]).first()
                     u = User(
                         username=row["username"],
                         first_name=fn,
@@ -539,20 +980,25 @@ class UserViewSet(viewsets.ModelViewSet):
                         role=User.Role.STUDENT,
                         roll_no=row["roll_no"],
                         batch=batch_obj,
-                        department_id=row["department_id"],
-                        semester=row["semester"],
+                        department_id=row["department_id"] or (batch_obj.department_id if batch_obj else None),
                         status=User.AccountStatus.PENDING_ACTIVATION,
                     )
-                    u.set_unusable_password()
-                    u.save()
-                    u.generate_activation_token()
-                    # Send activation invitation email
-                    try:
-                        u.resend_activation_invitation(request.build_absolute_uri('/'))
-                    except Exception:
-                        pass
+                    if row.get("password"):
+                        u.set_password(row["password"])
+                        u.status = User.AccountStatus.ACTIVE
+                        u.save()
+                    else:
+                        u.set_unusable_password()
+                        u.save()
+                        token = u.generate_activation_token()
+                        _send_invitation_email(u, token, request, is_faculty=False)
                     created += 1
 
+        log_admin_action(
+            request.user, None, ADDITION,
+            f"Bulk imported {created} {kind} record(s) (skipped {skipped})",
+            model_cls=User, obj_id="", obj_repr=f"Bulk {kind} import",
+        )
         return Response({"created": created, "skipped": skipped, "errors": errors})
 
 
@@ -567,7 +1013,68 @@ def college_settings(request):
     ser = CollegeSettingsSerializer(cs, data=request.data, partial=True)
     ser.is_valid(raise_exception=True)
     ser.save()
+    log_admin_action(request.user, cs, CHANGE, "Updated college settings")
     return Response(ser.data)
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def college_settings_template(request):
+    """Manage official DOCX record/section templates stored on CollegeSettings."""
+    cs = CollegeSettings.load()
+    kind = (request.query_params.get("type") or request.data.get("type") or "record").lower().strip()
+    if kind not in ("record", "section"):
+        return Response({"detail": "Template type must be 'record' or 'section'."}, status=status.HTTP_400_BAD_REQUEST)
+    field_name = "section_template" if kind == "section" else "record_template"
+    if request.method != "GET" and not request.user.is_admin_role:
+        return Response({"detail": "Admin only."}, status=status.HTTP_403_FORBIDDEN)
+    return _handle_docx_template_request(
+        request, cs, field_name, kind, lambda: CollegeSettingsSerializer(cs).data
+    )
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAdminRole])
+def college_settings_logo(request):
+    """Upload or remove the institution logo on CollegeSettings."""
+    cs = CollegeSettings.load()
+    if request.method == "DELETE":
+        if cs.logo:
+            cs.logo.delete(save=False)
+        cs.logo = None
+        cs.save(update_fields=["logo"])
+        log_admin_action(request.user, cs, CHANGE, "Removed college logo")
+        return Response(CollegeSettingsSerializer(cs).data)
+
+    f = request.FILES.get("file") or request.FILES.get("logo")
+    if not f:
+        return Response({"detail": "Upload an image file as 'file'."}, status=status.HTTP_400_BAD_REQUEST)
+    if getattr(f, "size", 0) == 0:
+        return Response({"detail": "Uploaded logo file is empty."}, status=status.HTTP_400_BAD_REQUEST)
+    if getattr(f, "size", 0) > MAX_LOGO_BYTES:
+        return Response({"detail": "Logo image exceeds the 2 MB limit."}, status=status.HTTP_400_BAD_REQUEST)
+    fname = (f.name or "").lower()
+    if not fname.endswith(ALLOWED_LOGO_EXTENSIONS):
+        return Response(
+            {"detail": "Unsupported image type. Upload a valid PNG, JPG, GIF, or WEBP image."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        from PIL import Image
+        img = Image.open(f)
+        img.verify()
+        f.seek(0)
+    except Exception:
+        return Response(
+            {"detail": "Uploaded file is not a valid image."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if cs.logo:
+        cs.logo.delete(save=False)
+    cs.logo = f
+    cs.save(update_fields=["logo"])
+    log_admin_action(request.user, cs, CHANGE, f"Uploaded college logo ({f.name})")
+    return Response(CollegeSettingsSerializer(cs).data)
 
 
 logger = logging.getLogger(__name__)
@@ -817,10 +1324,10 @@ def invite_faculty(request):
         return Response({"detail": "A user with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
     
     department = None
-    if department_id:
+    if department_id not in (None, ""):
         try:
-            department = Department.objects.get(pk=department_id)
-        except Department.DoesNotExist:
+            department = Department.objects.get(pk=_parse_int(department_id, "department"))
+        except (Department.DoesNotExist, ValidationError):
             return Response({"detail": "Selected department does not exist."}, status=status.HTTP_400_BAD_REQUEST)
     
     fn, ln = split_full_name(full_name)
@@ -848,6 +1355,7 @@ def invite_faculty(request):
     # Generate activation token and send invitation
     token = user.generate_activation_token()
     _send_invitation_email(user, token, request, is_faculty=True)
+    log_admin_action(request.user, user, ADDITION, f"Invited faculty {user.email}")
     
     return Response({
         "detail": "Faculty invited successfully. An activation link has been sent to their email.",
@@ -869,10 +1377,8 @@ def resend_faculty_invitation(request, pk=None):
     
     if user.status != User.AccountStatus.PENDING_ACTIVATION and user.status != User.AccountStatus.INVITATION_EXPIRED:
         return Response({"detail": "Faculty account is already active or not pending activation."}, status=status.HTTP_400_BAD_REQUEST)
-    
-    token = user.resend_activation_invitation()
-    _send_invitation_email(user, token, request, is_faculty=True)
-    
+
+    _resend_pending_invitation(user, request, is_faculty=True)
     return Response({"detail": "Invitation resent successfully."})
 
 
@@ -891,8 +1397,6 @@ def resend_student_invitation(request, pk=None):
     
     if user.status != User.AccountStatus.PENDING_ACTIVATION and user.status != User.AccountStatus.INVITATION_EXPIRED:
         return Response({"detail": "Student account is already active or not pending activation."}, status=status.HTTP_400_BAD_REQUEST)
-    
-    token = user.resend_activation_invitation()
-    _send_invitation_email(user, token, request, is_faculty=False)
-    
+
+    _resend_pending_invitation(user, request, is_faculty=False)
     return Response({"detail": "Invitation resent successfully."})

@@ -2,31 +2,44 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.html import format_html
 
-from .models import CollegeSettings, Department, Subject, SubjectAssignment, User
+from .models import Batch, CollegeSettings, Department, Subject, SubjectMembership, User
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    list_display = ("username", "first_name", "last_name", "role", "roll_no", "department", "is_active")
-    list_filter = ("role", "department", "is_active")
-    search_fields = ("username", "first_name", "last_name", "roll_no")
-    fieldsets = BaseUserAdmin.fieldsets + (("LABORA", {"fields": ("role", "department", "roll_no", "semester", "batch")}),)
-    add_fieldsets = BaseUserAdmin.add_fieldsets + (("LABORA", {"fields": ("role", "department", "roll_no")}),)
+    list_display = ("username", "first_name", "last_name", "role", "roll_no", "department", "batch", "status", "is_active")
+    list_filter = ("role", "status", "department", "batch", "is_active")
+    search_fields = ("username", "first_name", "last_name", "email", "roll_no")
+    fieldsets = BaseUserAdmin.fieldsets + (
+        ("LABORA", {"fields": ("role", "designation", "department", "roll_no", "batch", "status")}),
+    )
+    add_fieldsets = BaseUserAdmin.add_fieldsets + (
+        ("LABORA", {"fields": ("role", "designation", "department", "roll_no", "batch")}),
+    )
+
+
+@admin.register(Batch)
+class BatchAdmin(admin.ModelAdmin):
+    list_display = ("name", "department", "semester", "created_at")
+    list_filter = ("department", "semester")
 
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
     list_display = ("code", "name", "semester", "academic_year", "department")
+    list_filter = ("department", "semester", "academic_year")
 
 
-@admin.register(SubjectAssignment)
-class SubjectAssignmentAdmin(admin.ModelAdmin):
-    list_display = ("subject", "user", "role")
-    list_filter = ("role", "subject")
+@admin.register(SubjectMembership)
+class SubjectMembershipAdmin(admin.ModelAdmin):
+    list_display = ("subject", "user")
+    list_filter = ("subject", "user__role")
     search_fields = ("subject__code", "subject__name", "user__username", "user__email")
 
 
-admin.site.register(Department)
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "created_at")
 
 
 @admin.register(CollegeSettings)
@@ -39,7 +52,7 @@ class CollegeSettingsAdmin(admin.ModelAdmin):
             "fields": ("record_title", "record_footer"),
         }),
         ("Security", {
-            "fields": ("students_secure_browser_only",),
+            "fields": ("secure_browser_enabled",),
         }),
         ("Record Format Templates", {
             "description": (

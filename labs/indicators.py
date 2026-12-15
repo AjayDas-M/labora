@@ -38,7 +38,7 @@ def compute_indicators(sub: Submission) -> list[dict]:
     blocked = sum(
         1 for e in events
         if e.kind in (ActivityEvent.Kind.PASTE_BLOCKED, ActivityEvent.Kind.DROP_BLOCKED)
-        or (e.kind == ActivityEvent.Kind.PASTE and e.blocked is True)
+        or (e.kind == ActivityEvent.Kind.PASTE and isinstance(e.detail, dict) and e.detail.get("blocked") is True)
     )
     if blocked:
         out.append({"code": "blocked_paste", "label": "Blocked paste attempts",

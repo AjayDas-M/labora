@@ -154,18 +154,19 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
   var DB = {
     me: null,
     overview: null,
+    settings: null,
     depts: [],
     batches: [],
     subjects: [],
     faculty: [],
-    students: [],
-    classrooms: []
+    students: []
   };
 
   var S = {
     page: 'dash', pv: 'fac', sv: 'b',
     modal: null, imp: null, impDone: null,
-    f: { q: '', prog: '', year: '' }, pg: 1,
+    f: { q: '', prog: '', year: '', sem: '' }, pg: 1,
+    df: { year: '', batch: '', sem: '' },
     detail: null, detailData: null, detailLoading: false,
     anim: false, loading: true
   };
@@ -186,17 +187,30 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
   function ic(k){ return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (IC[k] || IC.doc) + '</svg>'; }
-  function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true},2800); }
+  var toast = LaboraAPI.toast;
 
+  function overviewUrl() {
+    var qs = [];
+    if(S.df.year) qs.push('academic_year=' + encodeURIComponent(S.df.year));
+    if(S.df.batch) qs.push('batch=' + encodeURIComponent(S.df.batch));
+    if(S.df.sem) qs.push('semester=' + encodeURIComponent(S.df.sem));
+    return '/api/admin/overview/' + (qs.length ? '?' + qs.join('&') : '');
+  }
+  function loadOverview() {
+    return LaboraAPI.get(overviewUrl()).then(function(ov){
+      DB.overview = ov;
+      render();
+    }).catch(function(err){ toast(err.message); });
+  }
   function loadAll() {
     return Promise.all([
-      LaboraAPI.get('/api/admin/overview/'),
+      LaboraAPI.get(overviewUrl()),
       LaboraAPI.get('/api/departments/'),
       LaboraAPI.get('/api/batches/'),
       LaboraAPI.get('/api/subjects/'),
       LaboraAPI.get('/api/users/?role=teacher'),
       LaboraAPI.get('/api/users/?role=student'),
-      LaboraAPI.get('/api/classrooms/')
+      LaboraAPI.get('/api/college-settings/')
     ]).then(function(res){
       DB.overview = res[0];
       DB.depts = res[1] || [];
@@ -204,7 +218,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       DB.subjects = res[3] || [];
       DB.faculty = res[4] || [];
       DB.students = res[5] || [];
-      DB.classrooms = res[6] || [];
+      DB.settings = res[6] || null;
       S.loading = false;
       render();
     });
@@ -226,7 +240,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     return '<span class="st '+m[0]+'">'+m[1]+'</span>';
   }
   function match(txt, q){ return !q || String(txt).toLowerCase().indexOf(q.trim().toLowerCase()) > -1; }
-  function resetF(){ S.f = {q:'', prog:'', year:''}; S.pg = 1; }
+  function resetF(){ S.f = {q:'', prog:'', year:'', sem:''}; S.pg = 1; }
 
   var NAV = [['dash','Overview'], ['struct','Academic Structure'], ['users','Users']];
   function hdr(){
@@ -252,6 +266,19 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     DB.batches.forEach(function(b){ if(!seen[b.name]){ seen[b.name]=1; out.push([b.name, b.name]); } });
     return out;
   }
+  function batchOpts(){
+    return DB.batches.map(function(b){ return [b.id, b.department_code+' · '+b.name+' (Sem '+b.semester+')']; });
+  }
+  function semOpts(){
+    var out = [];
+    for(var i = 1; i <= 10; i++) out.push([i, 'Semester ' + i]);
+    return out;
+  }
+  function dsel(id, label, opts, val){
+    return '<select data-df="'+id+'" aria-label="'+label+'"><option value="">'+label+'</option>'+opts.map(function(o){
+      return '<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';
+    }).join('')+'</select>';
+  }
   function pager(n){
     var pages=Math.max(1,Math.ceil(n/PS)),p=Math.min(S.pg,pages),a=n?(p-1)*PS+1:0,b=Math.min(n,p*PS),btns='';
     for(var i=1;i<=pages;i++) btns+='<button data-a="pg" data-n="'+i+'"'+(i===p?' aria-current="page"':'')+' aria-label="Page '+i+'">'+i+'</button>';
@@ -276,8 +303,8 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       ['Total Academic Years', k.total_academic_years, k.total_batches+' batches · '+(k.programmes.join(' and ') || 'Programmes'), 'cal'],
       ['Total Students', k.total_students, k.active_students+' active', 'cap'],
       ['Total Faculty', k.total_faculty, k.active_faculty+' active', 'user'],
-      ['Classrooms & Subjects', k.total_classrooms + k.total_subjects, k.total_classrooms+' classrooms · '+k.total_subjects+' subjects', 'board'],
-      ['Total Practicals', k.total_practicals, 'Across classrooms & subjects', 'layers']
+      ['Subjects', k.total_subjects, k.total_departments+' programmes · '+k.subjects_without_faculty+' unassigned', 'board'],
+      ['Total Practicals', k.total_practicals, k.published_practicals+' published · '+k.total_submissions+' submissions', 'layers']
     ];
     var cards = K.map(function(x){
       return '<div class="kc" role="group" aria-label="'+x[0]+': '+x[1]+'">'+deco()+'<span class="kt">'+ic(x[3])+'</span><div><div class="kl">'+x[0]+'</div><div class="kn">'+x[1]+'</div><div class="ks">'+x[2]+'</div></div></div>';
@@ -292,9 +319,15 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     var tl = (DB.overview.recent_activity || []).slice(0, 8).map(function(a){
       return '<li><span class="d">'+ic(a.icon)+'</span><div><p><b>'+esc(a.who)+'</b>'+esc(a.text)+'</p><small>'+esc(a.role)+' · '+ago(a.at)+'</small></div></li>';
     }).join('');
-    return '<h1 class="t">Dashboard</h1><div class="kpis five">'+cards+'</div>'+
-      '<div class="dg"><section class="card oc" aria-labelledby="ocT"><div class="ovh"><h2 id="ocT">Classroom & Subject Overview</h2><span>Live institution records</span></div>'+
-      (rows?'<div class="tw"><table><thead><tr><th>Classroom / Subject</th><th>Faculty</th><th>Programme · Batch</th><th class="n">Students</th><th class="n">Practicals</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="mini">No classrooms or subjects yet.</div>')+'</section>'+
+    var dfBar = '<div class="tools" style="margin-bottom:18px">'+
+      dsel('year','All academic years',yearOpts(),S.df.year)+
+      dsel('batch','All batches',batchOpts(),S.df.batch)+
+      dsel('sem','All semesters',semOpts(),S.df.sem)+
+      ((S.df.year||S.df.batch||S.df.sem)?'<button class="btn sec sm" data-a="cleardf">Clear filters</button>':'')+
+      '</div>';
+    return '<h1 class="t">Dashboard</h1>'+dfBar+'<div class="kpis five">'+cards+'</div>'+
+      '<div class="dg"><section class="card oc" aria-labelledby="ocT"><div class="ovh"><h2 id="ocT">Subject Overview</h2><span>Live institution records</span></div>'+
+      (rows?'<div class="tw"><table><thead><tr><th>Subject</th><th>Faculty</th><th>Programme · Year</th><th class="n">Students</th><th class="n">Practicals</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="mini">No subjects yet.</div>')+'</section>'+
       '<section class="card" aria-labelledby="raT"><div class="ovh"><h2 id="raT">Recent Platform Activity</h2></div>'+(tl?'<ul class="tl">'+tl+'</ul>':'<div class="mini">No activity yet.</div>')+'</section></div>';
   }
 
@@ -303,19 +336,25 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     var f = S.f, t = S.sv;
     var ed = function(ty, id){ return '<button class="btn sm sec" data-a="edit" data-t="'+ty+'" data-id="'+id+'">Edit</button>'; };
     if(t === 'b'){
-      var bs = DB.batches.filter(function(b){ return (!f.prog || String(b.department)===String(f.prog)) && (!f.year || b.name===f.year); });
+      var bs = DB.batches.filter(function(b){
+        return (!f.prog || String(b.department)===String(f.prog)) &&
+               (!f.year || b.name===f.year) &&
+               (!f.sem || String(b.semester)===String(f.sem));
+      });
       return table(['Programme','Academic year','Subjects','Students',''], bs.map(function(b){
-        var subs = DB.subjects.filter(function(s){ return String(s.batch_ref)===String(b.id) || (String(s.department)===String(b.department) && s.academic_year===b.name); });
+        var subs = DB.subjects.filter(function(s){ return String(s.department)===String(b.department) && s.academic_year===b.name; });
         return '<tr><td class="first" data-l=""><b>'+esc(b.department_code)+'</b><span class="sub">'+esc(b.department_name)+'</span></td>'+
-          '<td data-l="Academic year">'+esc(b.name)+' (Sem '+b.semester+')</td>'+
+          '<td data-l="Academic year">'+esc(b.name)+' (Semester '+b.semester+')</td>'+
           '<td data-l="Subjects">'+subs.length+'</td>'+
           '<td data-l="Students">'+b.student_count+'</td>'+
           '<td class="act"><div class="acts"><button class="btn sm" data-a="view" data-t="yr" data-id="'+b.id+'">View details</button>'+ed('batch', b.id)+'</div></td></tr>';
-      }), emptyBox('No academic batches found','Try a different programme or academic year, or add a batch.'));
+      }), emptyBox('No academic batches found','Try a different programme, academic year, or semester, or add a batch.'));
     }
     if(t === 's'){
       var ss = DB.subjects.filter(function(s){
-        return (!f.prog || String(s.department)===String(f.prog)) && (!f.year || s.academic_year===f.year);
+        return (!f.prog || String(s.department)===String(f.prog)) &&
+               (!f.year || s.academic_year===f.year) &&
+               (!f.sem || String(s.semester)===String(f.sem));
       });
       return table(['Subject','Programme · Year','Sem','Faculty allocation','Allocated',''], ss.map(function(s){
         var assignedIds = s.teachers || [];
@@ -326,37 +365,38 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
         }).join('') : '<span class="none">Unassigned</span>';
         return '<tr><td class="first" data-l=""><b>'+esc(s.code)+' · '+esc(s.name)+'</b></td>'+
           '<td data-l="Programme · Year">'+esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+'</td>'+
-          '<td data-l="Semester">'+s.semester+'</td>'+
+          '<td data-l="Semester">Semester '+s.semester+'</td>'+
           '<td data-l="Faculty allocation"><div class="fa">'+chips+'</div>'+
           '<select class="in" data-asg="'+s.id+'" aria-label="Allocate faculty to '+esc(s.code)+'">'+opt(avail,'','Add faculty…')+(assignedIds.length?'<option value="__none">Unassigned (remove all)</option>':'')+'</select></td>'+
           '<td data-l="Allocated"><span class="st '+(assignedIds.length?'ok':'na')+'">'+(assignedIds.length?assignedIds.length+' faculty':'Unassigned')+'</span></td>'+
           '<td class="act"><div class="acts">'+ed('sub', s.id)+'</div></td></tr>';
-      }), emptyBox('No subjects found','Try a different programme or academic year, or add a subject.'));
+      }), emptyBox('No subjects found','Try a different programme, academic year, or semester, or add a subject.'));
     }
     return tplPanel();
   }
 
-  function tplSection(d){
-    var up = d.has_record_template;
-    var bs = DB.batches.filter(function(b){ return String(b.department) === String(d.id); });
-    return '<section class="tp" aria-label="Course Record Template · '+esc(d.code)+'"><div class="ovh"><h2>Course Record Template · '+esc(d.code)+' ('+esc(d.name)+')</h2><span class="st '+(up?'ok':'na')+'">'+(up?'Uploaded':'Not Uploaded')+'</span></div>'+
-      '<p class="shared"><b>Common template for the entire '+esc(d.code)+' programme.</b> One Word document (.docx) is shared by every '+esc(d.code)+' academic batch and all '+esc(d.code)+' subjects.</p>'+
-      '<div><small class="none">Applies to these academic batches</small><div class="fa" style="margin-top:6px">'+(bs.length?bs.map(function(b){return '<span class="chip s">'+esc(d.code)+' · '+esc(b.name)+'</span>';}).join(''):'<span class="none">No batches yet</span>')+'</div></div>'+
-      '<div class="fl">'+(up?'<span class="fi">'+ic('doc')+'</span><div><b>'+esc(d.record_template_name)+'</b><small>Uploaded '+fmt(d.template_uploaded_at)+' · '+Math.max(1,Math.round((d.record_template_size||0)/1024))+' KB</small></div>':'<span class="fi">'+ic('doc')+'</span><div><b class="none">No Word document uploaded</b><small>Accepted formats: .doc, .docx</small></div>')+
-      (up?'<button type="button" class="btn sec sm" data-a="dltpl" data-id="'+d.id+'">'+ic('dl')+'Download</button>':'')+
-      '<label class="upl"><input type="file" class="sr" data-tplup="'+d.id+'" accept=".doc,.docx"><span class="btn'+(up?' sec':'')+'">'+ic('upload')+(up?'Replace Document':'Upload Word Document')+'</span></label></div>'+
-      '<p id="terr-'+d.id+'" class="err" role="alert"></p></section>';
+  function tplCard(kind, title, desc, up, fname, fsize){
+    return '<section class="tp" aria-label="'+esc(title)+'"><div class="ovh"><h2>'+esc(title)+'</h2><span class="st '+(up?'ok':'na')+'">'+(up?'Uploaded':'Not Uploaded')+'</span></div>'+
+      '<p class="shared">'+esc(desc)+'</p>'+
+      '<div class="fl">'+(up?'<span class="fi">'+ic('doc')+'</span><div><b>'+esc(fname)+'</b><small>'+Math.max(1,Math.round((fsize||0)/1024))+' KB</small></div>':'<span class="fi">'+ic('doc')+'</span><div><b class="none">No Word document uploaded</b><small>Accepted formats: .doc, .docx</small></div>')+
+      (up?'<button type="button" class="btn sec sm" data-a="dltpl" data-kind="'+kind+'">'+ic('dl')+'Download</button>':'')+
+      '<label class="upl"><input type="file" class="sr" data-tplup="'+kind+'" accept=".doc,.docx"><span class="btn'+(up?' sec':'')+'">'+ic('upload')+(up?'Replace Document':'Upload Word Document')+'</span></label></div>'+
+      '<p id="terr-'+kind+'" class="err" role="alert"></p></section>';
   }
   function tplPanel(){
-    return '<div style="display:grid;gap:22px"><div class="row" style="justify-content:space-between;align-items:center"><p class="none" style="font-size:13.5px;margin:0">Upload official Jinja2 Word templates per programme, or download the starter sample with placeholders.</p><button type="button" class="btn sec sm" data-a="sampletpl">'+ic('dl')+'Download Sample Template (.docx)</button></div>'+
-      (DB.depts.length ? DB.depts.map(tplSection).join('') : '<div class="mini">Add a programme first to upload templates.</div>')+'</div>';
+    var cs = DB.settings || {};
+    return '<div style="display:grid;gap:22px"><div class="row" style="justify-content:space-between;align-items:center"><p class="none" style="font-size:13.5px;margin:0">Upload official Jinja2 Word templates stored on College Settings, or download the starter samples with placeholders.</p>'+
+      '<div class="acts"><button type="button" class="btn sec sm" data-a="sampletpl" data-kind="record">'+ic('dl')+'Sample Record Template</button><button type="button" class="btn sec sm" data-a="sampletpl" data-kind="section">'+ic('dl')+'Sample Section Template</button></div></div>'+
+      tplCard('record', 'Lab Record Template', 'Used when students download approved practical lab records (.docx).', cs.has_record_template, cs.record_template_name, cs.record_template_size)+
+      tplCard('section', 'Section Questions Template', 'Used when exporting section-wise question banks (.docx).', cs.has_section_template, cs.section_template_name, cs.section_template_size)+
+      '</div>';
   }
   function struct(){
     var t=S.sv, tabs=[['b','Batches',DB.batches.length],['s','Subjects',DB.subjects.length],['t','Record template',null]];
     var ad={b:['batch','Add batch'],s:['sub','Add subject']}[t];
     return '<h1 class="t">Academic Structure</h1><div class="seg" role="tablist">'+tabs.map(function(x){
       return '<button role="tab" data-a="sv" data-v="'+x[0]+'" aria-selected="'+(t===x[0])+'">'+x[1]+(x[2]==null?'':'<span class="cnt">'+x[2]+'</span>')+'</button>';
-    }).join('')+'</div><div class="card">'+(t==='t'?'':'<div class="tools">'+sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+'<span style="flex:1"></span><button class="btn sec" data-a="new" data-t="prog">'+ic('plus')+'Add programme</button>'+(ad?'<button class="btn" data-a="new" data-t="'+ad[0]+'">'+ic('plus')+ad[1]+'</button>':'')+'</div>')+'<div id="res">'+structRes()+'</div></div>';
+    }).join('')+'</div><div class="card">'+(t==='t'?'':'<div class="tools">'+sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+sel('sem','All semesters',semOpts(),S.f.sem)+'<span style="flex:1"></span><button class="btn sec" data-a="new" data-t="prog">'+ic('plus')+'Add programme</button>'+(ad?'<button class="btn" data-a="new" data-t="'+ad[0]+'">'+ic('plus')+ad[1]+'</button>':'')+'</div>')+'<div id="res">'+structRes()+'</div></div>';
   }
 
   /* ---- Users ---- */
@@ -368,24 +408,25 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(fac){
       var listF = DB.faculty.filter(function(x){
         var subs = DB.subjects.filter(function(s){ return (s.teachers||[]).indexOf(x.id)>-1; });
-        var rooms = DB.classrooms.filter(function(r){ return r.created_by===x.id || (r.faculty_names||[]).indexOf(x.full_name)>-1; });
-        if(f.prog && !subs.some(function(s){return String(s.department)===String(f.prog)}) && !rooms.some(function(r){return String(r.programme)===String(f.prog)})) return false;
-        if(f.year && !subs.some(function(s){return s.academic_year===f.year}) && !rooms.some(function(r){return r.batch===f.year})) return false;
+        if(f.prog && !subs.some(function(s){return String(s.department)===String(f.prog)}) && String(x.department)!==String(f.prog)) return false;
+        if(f.year && !subs.some(function(s){return s.academic_year===f.year})) return false;
         return match(x.full_name+' '+x.email+' '+x.username+' '+(x.designation||''), f.q);
       });
-      return table(['Faculty','Designation','Assigned subjects / rooms','Status',''], listF.map(function(x){
+      return table(['Faculty','Designation','Assigned subjects','Status',''], listF.map(function(x){
         var subs = DB.subjects.filter(function(s){ return (s.teachers||[]).indexOf(x.id)>-1; }).map(function(s){ return s.code; });
-        var rooms = DB.classrooms.filter(function(r){ return r.created_by===x.id; }).map(function(r){ return r.course_code+' ('+r.name+')'; });
-        return '<tr>'+who(ini(x.full_name), x.full_name, x.email || x.username)+'<td data-l="Designation">'+esc(x.designation || 'Faculty')+'</td><td data-l="Assigned">'+badges(subs.concat(rooms), 'None')+'</td><td data-l="Status">'+onb(x)+'</td><td class="act">'+act('fac',x)+'</td></tr>';
+        return '<tr>'+who(ini(x.full_name), x.full_name, x.email || x.username)+'<td data-l="Designation">'+esc(x.designation || 'Faculty')+'</td><td data-l="Assigned">'+badges(subs, 'None')+'</td><td data-l="Status">'+onb(x)+'</td><td class="act">'+act('fac',x)+'</td></tr>';
       }), emptyBox('No faculty found','No faculty member matches your search or filters.'));
     }
     var listS = DB.students.filter(function(x){
+      var b = by(DB.batches, x.batch);
       if(f.prog && String(x.department)!==String(f.prog)) return false;
-      if(f.year && x.batch!==f.year) return false;
+      if(f.year && x.batch_name!==f.year) return false;
+      if(f.sem && String(b ? b.semester : '')!==String(f.sem)) return false;
       return match(x.full_name+' '+x.email+' '+x.username+' '+x.roll_no, f.q);
     });
     return table(['Student','Programme · batch','Status',''], listS.map(function(x){
-      var lbl = (x.department_code || '—') + (x.batch ? ' · ' + x.batch : '');
+      var b = by(DB.batches, x.batch);
+      var lbl = (x.department_code || '—') + (x.batch_name ? ' · ' + x.batch_name + (b ? ' (Sem ' + b.semester + ')' : '') : '');
       return '<tr>'+who(ini(x.full_name), x.full_name, (x.roll_no ? x.roll_no + ' · ' : '') + (x.email || x.username))+'<td data-l="Programme · batch">'+esc(lbl)+'</td><td data-l="Status">'+onb(x)+'</td><td class="act">'+act('stu',x)+'</td></tr>';
     }), emptyBox('No students found','No student matches your search or filters.'));
   }
@@ -394,7 +435,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     return '<h1 class="t">Users</h1><div class="seg" role="tablist">'+[['fac','Faculty',DB.faculty.length],['stu','Students',DB.students.length]].map(function(x){
       return '<button role="tab" data-a="pv" data-v="'+x[0]+'" aria-selected="'+(S.pv===x[0])+'">'+x[1]+'<span class="cnt">'+x[2]+'</span></button>';
     }).join('')+'</div><div class="card"><div class="tools"><label class="srch"><span class="sr">Search</span>'+ic('search')+'<input data-q="1" type="search" placeholder="Search '+(fac?'faculty by name or email':'students by name, roll number or email')+'" value="'+esc(S.f.q)+'"></label>'+
-      sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+
+      sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+(fac?'':sel('sem','All semesters',semOpts(),S.f.sem))+
       (fac?'<button class="btn sec" data-a="new" data-t="impf">'+ic('upload')+'Import faculty</button><button class="btn" data-a="new" data-t="fac">'+ic('plus')+'Add faculty</button>':'<button class="btn sec" data-a="new" data-t="imp">'+ic('upload')+'Import students</button><button class="btn" data-a="new" data-t="stu">'+ic('plus')+'Add student</button>')+
       '</div><div id="res">'+usersRes()+'</div></div>';
   }
@@ -406,9 +447,10 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       if(d.t === 'yr'){
         var b = by(DB.batches, d.id);
         if(b){
-          var ss = DB.subjects.filter(function(s){ return String(s.batch_ref)===String(b.id) || (String(s.department)===String(b.department) && s.academic_year===b.name); });
+          var ss = DB.subjects.filter(function(s){ return String(s.department)===String(b.department) && s.academic_year===b.name; });
           h = '<div class="tt"><h2 id="drt">'+esc(b.department_code+' · '+b.name)+'</h2><small>'+esc(b.department_name)+'</small></div>';
           body = '<dl><dt>Students</dt><dd>'+b.student_count+'</dd><dt>Subjects</dt><dd>'+ss.length+'</dd><dt>Semester</dt><dd>'+b.semester+'</dd></dl>'+
+            '<div class="row"><button class="btn sm sec" data-a="promote" data-id="'+b.id+'">Advance Semester</button></div>'+
             '<div><h3>Subjects and faculty</h3>'+list(ss, function(s){
               return pcard(esc(s.code)+' · '+esc(s.name), 'Semester '+s.semester+' · '+(s.teacher_names.length?esc(s.teacher_names.join(', ')):'No faculty assigned'));
             }, 'No subjects yet.')+'</div>';
@@ -434,8 +476,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
           h = '<span class="av">'+ini(u.full_name)+'</span><div class="tt"><h2 id="drt">'+esc(u.full_name)+'</h2><small>'+esc(u.email||u.username)+'</small></div>';
           body = '<dl><dt>Designation</dt><dd>'+esc(u.designation||'Faculty')+'</dd><dt>Account</dt><dd>'+(u.is_active?'Active':'Inactive')+'</dd><dt>Pending reviews</dt><dd>'+dd.pending_reviews.length+'</dd><dt>Reviewed</dt><dd>'+dd.review_history.length+'</dd></dl>'+
             '<div class="row"><button class="btn sm sec" data-a="edit" data-t="fac" data-id="'+u.id+'">Edit</button><button class="btn sm sec" data-a="tog" data-t="fac" data-id="'+u.id+'">'+(u.is_active?'Deactivate account':'Activate account')+'</button></div>'+
-            '<div><h3>Classrooms ('+dd.classrooms.length+')</h3>'+list(dd.classrooms, function(r){ return pcard(esc(r.course_code)+' · '+esc(r.name), esc(r.subject_name)+' · '+r.student_count+' students'); }, 'No classrooms created.')+'</div>'+
-            '<div><h3>Assigned subjects ('+dd.subjects.length+')</h3>'+list(dd.subjects, function(s){ return pcard(esc(s.code)+' · '+esc(s.name), esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+' · Semester '+s.semester); }, 'No subjects assigned.')+'</div>'+
+            '<div><h3>Assigned subjects ('+dd.subjects.length+')</h3>'+list(dd.subjects, function(s){ return pcard(esc(s.code)+' · '+esc(s.name), esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+' · Semester '+s.semester+' · '+s.student_count+' students'); }, 'No subjects assigned.')+'</div>'+
             '<div><h3>Practicals created ('+dd.practicals_created.length+')</h3>'+list(dd.practicals_created, function(p){ return pcard(esc(p.title), esc(p.code)+' · '+fmt(p.created_at)+' · '+p.submission_count+' submissions'); }, 'No practicals created yet.')+'</div>'+
             '<div><h3>Pending reviews ('+dd.pending_reviews.length+')</h3>'+list(dd.pending_reviews, function(m){ return pcard(esc(m.student_name)+' · '+esc(m.practical_title), 'Submitted '+fmt(m.submitted_at)); }, 'Nothing awaiting review.')+'</div>'+
             '<div><h3>Review and approval history ('+dd.review_history.length+')</h3>'+list(dd.review_history, function(m){ return '<div class="li"><div class="pr" style="border:0;padding:0"><b>'+esc(m.student_name)+' · '+esc(m.practical_title)+'</b>'+stb(m.status)+'</div><span>Reviewed '+fmt(m.reviewed_at)+'</span>'+(m.teacher_note?'<span class="sub">Feedback: '+esc(m.teacher_note)+'</span>':'')+'</div>'; }, 'No reviews yet.')+'</div>';
@@ -464,7 +505,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(D){
       body='<div class="okbox" role="status"><span class="okc">'+ic('check')+'</span><div><b>'+D.n+' '+(D.n===1?N.replace(/s$/,''):N)+' imported successfully</b><p>'+(D.skip?D.skip+' record'+(D.skip===1?' was':'s were')+' skipped (missing, invalid or duplicate).':'No records were skipped.')+'</p></div></div><div class="row"><button type="button" class="btn" data-a="mclose">Done</button></div>';
     } else {
-      var bo = DB.batches.map(function(b){ return [b.id, b.department_code+' · '+b.name]; });
+      var bo = batchOpts();
       var pvHtml = S.imp ? impPrev() : '';
       var okCount = S.imp ? S.imp.rows.filter(function(r){ return r.status === 'ok'; }).length : 0;
       body=(stu && bo.length ? '<div class="fr">'+F('batch_id','Default academic batch (when file omits batch)', (S.imp && S.imp.batchId) || bo[0][0], bo)+'</div>' : '')+
@@ -486,24 +527,26 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       else if(t==='sub') v=by(DB.subjects,id)||{};
       else if(t==='prog') v=by(DB.depts,id)||{};
     }
-    var bo = DB.batches.map(function(b){ return [b.id, b.department_code+' · '+b.name]; });
+    var bo = batchOpts();
     var po = DB.depts.map(function(d){ return [d.id, d.code+' · '+d.name]; });
     var N = {stu:'student',fac:'faculty member',batch:'academic batch',sub:'subject',prog:'programme'};
     var h = '';
     if(t==='stu'){
-      var curB = DB.batches.filter(function(b){ return b.name===v.batch && String(b.department)===String(v.department); })[0];
+      var curB = DB.batches.filter(function(b){ return String(b.id)===String(v.batch); })[0];
       h = F('full_name','Full name',v.full_name) + F('roll_no','Register / roll number',v.roll_no) + F('email','Email',v.email,null,false) +
           (bo.length ? F('batch_id','Programme and batch', curB?curB.id:(bo[0]&&bo[0][0]), bo) : '') +
-          F('password', id?'New password (leave blank to keep)':'Password', '', null, !id);
+          F('password', id?'New password (leave blank to keep)':'Password (leave blank to send activation email)', '', null, false);
     } else if(t==='fac'){
       h = F('full_name','Full name',v.full_name) + F('email','Email',v.email) + F('designation','Designation',v.designation||'Assistant Professor') +
-          F('password', id?'New password (leave blank to keep)':'Password', '', null, !id);
+          (po.length ? F('department','Department', v.department||(po[0]&&po[0][0]), po, false) : '') +
+          F('password', id?'New password (leave blank to keep)':'Password (leave blank to send activation email)', '', null, false);
     } else if(t==='batch'){
-      h = F('department','Programme',v.department||(po[0]&&po[0][0]),po) + F('name','Academic year (e.g. 2026-2028)',v.name) + F('sem','Semester',v.semester||1);
+      h = F('department','Programme',v.department||(po[0]&&po[0][0]),po) + F('name','Academic year (e.g. 2026-2028)',v.name) + F('sem','Semester',v.semester||1,semOpts());
     } else if(t==='sub'){
       h = F('code','Subject code',v.code) + F('name','Subject name',v.name) +
-          (bo.length ? F('batch_ref','Programme and batch',v.batch_ref||(bo[0]&&bo[0][0]),bo) : F('department','Programme',v.department||(po[0]&&po[0][0]),po)) +
-          F('sem','Semester',v.semester||1);
+          F('department','Programme',v.department||(po[0]&&po[0][0]),po) +
+          F('academic_year','Academic year (e.g. 2025-27)',v.academic_year||((bo[0]&&DB.batches[0].name)||''),null,false) +
+          F('sem','Semester',v.semester||1,semOpts());
     } else if(t==='prog'){
       h = F('code','Programme code (e.g. MCA, MSc)',v.code) + F('name','Programme full name',v.name);
     }
@@ -529,6 +572,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(a==='sv'){ S.sv=el.dataset.v; resetF(); S.anim=true; render(); return; }
     if(a==='pg'){ var n=parseInt(el.dataset.n,10); if(n>0){ S.pg=n; resUpdate(); } return; }
     if(a==='clear'){ resetF(); render(); return; }
+    if(a==='cleardf'){ S.df = {year:'', batch:'', sem:''}; loadOverview(); return; }
     if(a==='logout'){ LaboraAPI.logout(); return; }
     if(a==='close'){ S.detail=null; S.detailData=null; render(); return; }
     if(a==='mclose'){ S.modal=null; S.imp=null; S.impDone=null; render(); return; }
@@ -560,12 +604,22 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       }).catch(function(err){ toast(err.message); });
       return;
     }
+    if(a==='promote'){
+      LaboraAPI.post('/api/batches/'+el.dataset.id+'/promote/', {}).then(function(b){
+        toast('Batch promoted to Semester '+b.semester);
+        return loadAll();
+      }).catch(function(err){ toast(err.message); });
+      return;
+    }
     if(a==='dltpl'){
-      LaboraAPI.download('/api/departments/'+el.dataset.id+'/template/', 'template.docx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      var tk = el.dataset.kind || 'record';
+      LaboraAPI.download('/api/college-settings/template/?type='+tk, tk+'_template.docx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
       return;
     }
     if(a==='sampletpl'){
-      LaboraAPI.download('/api/admin/sample-record-template/?type=record', 'LABORA_LabRecord_Template_SAMPLE.docx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      var sk = el.dataset.kind || 'record';
+      var sname = sk === 'section' ? 'LABORA_Section_Template_SAMPLE.docx' : 'LABORA_LabRecord_Template_SAMPLE.docx';
+      LaboraAPI.download('/api/admin/sample-record-template/?type='+sk, sname).then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
       return;
     }
   });
@@ -578,6 +632,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
   document.addEventListener('change', function(e){
     var t = e.target;
     if(t.dataset.f){ S.f[t.dataset.f] = t.value; S.pg = 1; resUpdate(); return; }
+    if(t.dataset.df){ S.df[t.dataset.df] = t.value; loadOverview(); return; }
     if(t.dataset.asg){
       var val = t.value; if(!val) return;
       var payload = val === '__none' ? {action:'clear'} : {action:'add', faculty_id: val};
@@ -588,11 +643,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       return;
     }
     if(t.dataset.tplup){
-      var did = t.dataset.tplup, f0 = t.files[0], terr = document.getElementById('terr-'+did);
+      var tkind = t.dataset.tplup, f0 = t.files[0], terr = document.getElementById('terr-'+tkind);
       if(!f0) return;
       if(terr) terr.textContent = '';
       var fd = new FormData(); fd.append('file', f0);
-      LaboraAPI.upload('/api/departments/'+did+'/template/', fd).then(function(){
+      LaboraAPI.upload('/api/college-settings/template/?type='+tkind, fd).then(function(){
         toast('Template uploaded');
         return loadAll();
       }).catch(function(err){ if(terr) terr.textContent = err.message; t.value=''; });
@@ -656,20 +711,20 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       reqPromise = id ? LaboraAPI.patch('/api/users/'+id+'/', body) : LaboraAPI.post('/api/users/', body);
     } else if(t === 'fac'){
       var fbody = { full_name: g('full_name'), email: g('email'), designation: g('designation'), role: 'teacher' };
+      if(g('department')) fbody.department = parseInt(g('department'), 10);
       if(g('password')) fbody.password = g('password');
       reqPromise = id ? LaboraAPI.patch('/api/users/'+id+'/', fbody) : LaboraAPI.post('/api/users/', fbody);
     } else if(t === 'batch'){
       var bbody = { department: parseInt(g('department'), 10), name: g('name'), semester: parseInt(g('sem'), 10) || 1 };
       reqPromise = id ? LaboraAPI.patch('/api/batches/'+id+'/', bbody) : LaboraAPI.post('/api/batches/', bbody);
     } else if(t === 'sub'){
-      var sbody = { code: g('code').toUpperCase(), name: g('name'), semester: parseInt(g('sem'), 10) || 1 };
-      if(g('batch_ref')){
-        var br = by(DB.batches, g('batch_ref'));
-        sbody.batch_ref = parseInt(g('batch_ref'), 10);
-        if(br){ sbody.department = br.department; sbody.academic_year = br.name; }
-      } else if(g('department')){
-        sbody.department = parseInt(g('department'), 10);
-      }
+      var sbody = {
+        code: g('code').toUpperCase(),
+        name: g('name'),
+        department: parseInt(g('department'), 10),
+        academic_year: g('academic_year'),
+        semester: parseInt(g('sem'), 10) || 1
+      };
       reqPromise = id ? LaboraAPI.patch('/api/subjects/'+id+'/', sbody) : LaboraAPI.post('/api/subjects/', sbody);
     } else if(t === 'prog'){
       var pbody = { code: g('code').toUpperCase(), name: g('name') };

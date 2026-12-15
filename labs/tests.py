@@ -1,9 +1,12 @@
 import io
 import os
 import shutil
+import tempfile
 import time
+import zipfile
 
 import xlsxwriter
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -11,8 +14,8 @@ from docx import Document
 from pypdf import PdfReader
 from rest_framework.test import APIClient
 
-from accounts.models import CollegeSettings, Department, User
-from labs.models import Classroom, Practical, Submission
+from accounts.models import Batch, CollegeSettings, Department, Subject, User
+from labs.models import Practical, Submission
 from labs.secure_browser import compute_signature
 
 KEY = "test-key"
@@ -67,7 +70,7 @@ class LaboraFlowTests(TestCase):
 
     def test_student_login_gate(self):
         cs = CollegeSettings.load()
-        cs.students_secure_browser_only = True
+        cs.secure_browser_enabled = True
         cs.save()
         r = self.c.post("/api/auth/login/", {"username": "student1", "password": "student123"}, format="json")
         self.assertEqual(r.status_code, 403)
@@ -88,10 +91,10 @@ class LaboraFlowTests(TestCase):
         self.assertEqual(r.json()["status"], "Accepted", r.json())
         self.assertIn("Prime", r.json()["stdout"])
 
-        # Also test JavaScript execution via Node in a classroom practical
-        room = Classroom.objects.filter(students__username="student1").first()
+        # Also test JavaScript execution via Node in a subject practical
+        subj = Subject.objects.filter(memberships__user__username="student1").first()
         js_prac = Practical.objects.create(
-            classroom=room, experiment_no=99, title="JS Sum", aim="Sum", question="Sum", language="javascript", is_published=True
+            subject=subj, experiment_no=99, title="JS Sum", question="Sum", language="javascript", is_published=True
         )
         rj = self.c.post(f"/api/workspace/{js_prac.id}/run/", {"code": "console.log(2 + 3);", "stdin": ""}, format="json")
         self.assertEqual(rj.status_code, 200, rj.content)
@@ -186,10 +189,11 @@ class ClassroomAndDemoWorkflowTests(TestCase):
     def setUp(self):
         self.c = APIClient()
         self.dept = Department.objects.create(code="MCA", name="Master of Computer Applications")
-        self.admin = User.objects.create_user("admin", email="admin@labora.edu", password="admin123", role="admin", is_staff=True, is_superuser=True)
-        self.faculty = User.objects.create_user("faculty", email="faculty@labora.edu", password="faculty123", role="teacher", first_name="Dr. Meera", last_name="Krishnan", designation="Associate Professor", department=self.dept)
-        self.stu1 = User.objects.create_user("devika", email="devika@labora.edu", password="student123", role="student", first_name="Devika", last_name="Nair", roll_no="MCA24017", batch="2025-27", department=self.dept)
-        self.stu2 = User.objects.create_user("rohan", email="rohan@labora.edu", password="student123", role="student", first_name="Rohan", last_name="Pillai", roll_no="MCA24018", batch="2025-27", department=self.dept)
+        self.batch = Batch.objects.create(name="2025-27", department=self.dept, semester=1)
+        self.admin = User.objects.create_user("admin", email="admin@labora.edu", password="admin123", role="admin", is_staff=True, is_superuser=True, status=User.AccountStatus.ACTIVE)
+        self.faculty = User.objects.create_user("faculty", email="faculty@labora.edu", password="faculty123", role="teacher", first_name="Dr. Meera", last_name="Krishnan", designation="Associate Professor", department=self.dept, status=User.AccountStatus.ACTIVE)
+        self.stu1 = User.objects.create_user("devika", email="devika@labora.edu", password="student123", role="student", first_name="Devika", last_name="Nair", roll_no="MCA24017", batch=self.batch, department=self.dept, status=User.AccountStatus.ACTIVE)
+        self.stu2 = User.objects.create_user("rohan", email="rohan@labora.edu", password="student123", role="student", first_name="Rohan", last_name="Pillai", roll_no="MCA24018", batch=self.batch, department=self.dept, status=User.AccountStatus.ACTIVE)
 
     def login(self, ident, pw):
         r = self.c.post("/api/auth/login/", {"username": ident, "password": pw}, format="json")
@@ -368,11 +372,11 @@ class ClassroomAndDemoWorkflowTests(TestCase):
         self.assertEqual(app_res.status_code, 200)
         self.assertEqual(app_res.json()["status"], "approved")
 
-        # 10. Admin uploads programme DOCX template & checks overview + user detail
+        # 10. Admin uploads lab record DOCX template & checks overview + user detail
         self.login("admin", "admin123")
         ov = self.c.get("/api/admin/overview/")
         self.assertEqual(ov.status_code, 200)
-        self.assertGreaterEqual(ov.json()["kpis"]["total_classrooms"], 1)
+        self.assertGreaterEqual(ov.json()["kpis"]["total_subjects"], 1)
         udet = self.c.get(f"/api/admin/users/{self.stu1.id}/detail/")
         self.assertEqual(udet.status_code, 200)
         self.assertEqual(udet.json()["summary"]["approved"], 1)
@@ -413,18 +417,16 @@ class ClassroomAndDemoWorkflowTests(TestCase):
         self.assertEqual(self.c.get(f"/api/workspace/{prac_id}/").status_code, 403)
 
     def test_role_permissions_and_admin_import(self):
-        # Another teacher cannot edit or view faculty's classroom
-        other_fac = User.objects.create_user("fac2", password="pw12345", role="teacher")
-        room = Classroom.objects.create(
-            name="Faculty 1 Room", course_code="MCA401", subject_name="OS Lab",
-            programme=self.dept, programme_code="MCA", batch="Batch A",
-            join_code="XYZ123", created_by=self.faculty,
+        # Another teacher cannot edit or view faculty's subject/classroom
+        other_fac = User.objects.create_user("fac2", password="pw12345", role="teacher", status=User.AccountStatus.ACTIVE)
+        subj_room = Subject.objects.create(
+            name="OS Lab", code="MCA401", academic_year="Batch A", department=self.dept, semester=1
         )
-        room.add_teacher(self.faculty)
+        subj_room.add_teacher(self.faculty)
 
         self.login("fac2", "pw12345")
         self.assertEqual(len(self.c.get("/api/classrooms/").json()), 0)
-        self.assertEqual(self.c.patch(f"/api/classrooms/{room.id}/", {"name": "Hacked"}, format="json").status_code, 404)
+        self.assertEqual(self.c.patch(f"/api/classrooms/{subj_room.id}/", {"name": "Hacked"}, format="json").status_code, 404)
         self.assertEqual(self.c.get("/api/admin/overview/").status_code, 403)
 
         # Student cannot access admin or classroom management endpoints
@@ -438,7 +440,7 @@ class ClassroomAndDemoWorkflowTests(TestCase):
         b = self.c.post("/api/batches/", {"department": self.dept.id, "name": "2026-28", "semester": 1}, format="json")
         self.assertEqual(b.status_code, 201)
         bid = b.json()["id"]
-        sub = self.c.post("/api/subjects/", {"code": "MCA201", "name": "DS Lab", "batch_ref": bid, "semester": 1}, format="json")
+        sub = self.c.post("/api/subjects/", {"code": "MCA201", "name": "DS Lab", "department": self.dept.id, "academic_year": "2026-28", "semester": 1}, format="json")
         self.assertEqual(sub.status_code, 201)
         sid = sub.json()["id"]
         asg = self.c.post(f"/api/subjects/{sid}/faculty/", {"action": "add", "faculty_id": other_fac.id}, format="json")
@@ -460,4 +462,282 @@ class ClassroomAndDemoWorkflowTests(TestCase):
             resp = self.c.get(route)
             self.assertEqual(resp.status_code, 200, route)
             self.assertIn(b"LABORA", resp.content)
+
+    def test_question_sections_and_subject_report(self):
+        self.login("faculty", "faculty123")
+        subj = Subject.objects.create(code="MCA205", name="OS Lab", semester=1, academic_year="2025-27", department=self.dept)
+        subj.add_teacher(self.faculty)
+        subj.add_student(self.stu1)
+
+        sec = self.c.post("/api/question-sections/", {"subject": subj.id, "section_number": 1, "title": "Basics", "description": "Intro"}, format="json")
+        self.assertEqual(sec.status_code, 201, sec.content)
+        sec_id = sec.json()["id"]
+
+        q = self.c.post("/api/questions/", {"section": sec_id, "question_no": 1, "text": "Explain processes."}, format="json")
+        self.assertEqual(q.status_code, 201, q.content)
+
+        # Student can view and download PDF/DOCX section questions
+        self.login("devika", "student123")
+        self.assertEqual(len(self.c.get(f"/api/question-sections/?subject={subj.id}").json()), 1)
+        pdf = self.c.get(f"/api/question-sections/{sec_id}/download/?type=pdf")
+        self.assertEqual(pdf.status_code, 200)
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+        docx = self.c.get(f"/api/question-sections/{sec_id}/download/?type=docx")
+        self.assertEqual(docx.status_code, 200)
+        self.assertTrue(docx.content.startswith(b"PK"))
+
+        # Faculty & Admin can read subject report
+        self.login("faculty", "faculty123")
+        rep = self.c.get(f"/api/reports/subject/{subj.id}/")
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(rep.json()["subject"]["code"], "MCA205")
+
+
+@override_settings(
+    CODE_EXECUTOR="local",
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
+class AdminFacultyStudentSemesterIntegrationTests(TestCase):
+    """Full 15-step Admin -> Faculty -> Student E2E integration tests across Semesters 1, 8, 9, and 10."""
+
+    def setUp(self):
+        cache.clear()
+        self._media_dir = tempfile.mkdtemp(prefix="labora_qa_media_")
+        self._override = override_settings(MEDIA_ROOT=self._media_dir)
+        self._override.enable()
+        self.c = APIClient()
+        self.dept = Department.objects.create(code="INTMCA", name="Integrated MCA")
+        self.admin = User.objects.create_user(
+            "int_admin", email="int_admin@labora.edu", password="AdminPassword1!",
+            role=User.Role.ADMIN, is_staff=True, is_superuser=True, status=User.AccountStatus.ACTIVE,
+        )
+
+    def tearDown(self):
+        cache.clear()
+        self._override.disable()
+        shutil.rmtree(self._media_dir, ignore_errors=True)
+
+    def _login(self, username, password):
+        cache.clear()
+        self.c.credentials()
+        r = self.c.post("/api/auth/login/", {"username": username, "password": password}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.c.credentials(HTTP_AUTHORIZATION="Bearer " + r.json()["access"])
+        return r.json()
+
+    def _make_semester_docx_template(self):
+        doc = Document()
+        doc.add_paragraph("{{ college_name }} | {{ subject_code }} | Sem {{ semester }}")
+        doc.add_paragraph("Student: {{ student_name }} ({{ roll_no }}) Batch: {{ batch }}")
+        doc.add_paragraph("{% for entry in entries %}{{ entry.title }}={{ entry.output }}{% endfor %}")
+        buf = io.BytesIO()
+        doc.save(buf)
+        return SimpleUploadedFile(
+            "int_record_tpl.docx", buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+    def test_complete_workflow_semesters_1_8_9_10(self):
+        # Step 0: Admin uploads official record template to CollegeSettings
+        self._login("int_admin", "AdminPassword1!")
+        tpl_res = self.c.post(
+            "/api/college-settings/template/?type=record",
+            {"file": self._make_semester_docx_template()},
+            format="multipart",
+        )
+        self.assertEqual(tpl_res.status_code, 200, tpl_res.content)
+        self.assertTrue(tpl_res.json()["has_record_template"])
+
+        # Create a second faculty member owning an unrelated subject for isolation checks
+        other_fac = User.objects.create_user(
+            "other_fac", email="other_fac@labora.edu", password="FacPassword1!",
+            role=User.Role.TEACHER, department=self.dept, status=User.AccountStatus.ACTIVE,
+        )
+        other_subj = Subject.objects.create(
+            code="UNREL1", name="Unrelated Lab", department=self.dept, academic_year="2020-25", semester=2
+        )
+        other_subj.add_teacher(other_fac)
+
+        for sem in (1, 8, 9, 10):
+            self._login("int_admin", "AdminPassword1!")
+            ay = f"2026-S{sem}"
+
+            # 1-2. Admin creates academic batch with selected semester
+            b_res = self.c.post(
+                "/api/batches/",
+                {"department": self.dept.id, "name": ay, "semester": sem},
+                format="json",
+            )
+            self.assertEqual(b_res.status_code, 201, b_res.content)
+            batch_id = b_res.json()["id"]
+            self.assertEqual(b_res.json()["semester"], sem)
+
+            # 3. Admin creates subject in matching semester
+            s_res = self.c.post(
+                "/api/subjects/",
+                {
+                    "code": f"IMCA{sem}01",
+                    "name": f"Lab Semester {sem}",
+                    "department": self.dept.id,
+                    "academic_year": ay,
+                    "semester": sem,
+                },
+                format="json",
+            )
+            self.assertEqual(s_res.status_code, 201, s_res.content)
+            subj_id = s_res.json()["id"]
+            self.assertEqual(s_res.json()["semester"], sem)
+
+            # 4. Admin creates faculty account and assigns to subject
+            f_res = self.c.post(
+                "/api/users/",
+                {
+                    "full_name": f"Prof Sem{sem}",
+                    "email": f"fac_sem{sem}@labora.edu",
+                    "username": f"fac_sem{sem}",
+                    "role": "teacher",
+                    "department": self.dept.id,
+                    "password": "FacPassword1!",
+                },
+                format="json",
+            )
+            self.assertEqual(f_res.status_code, 201, f_res.content)
+            fac_id = f_res.json()["id"]
+            asg_res = self.c.post(
+                f"/api/subjects/{subj_id}/faculty/",
+                {"action": "add", "faculty_id": fac_id},
+                format="json",
+            )
+            self.assertEqual(asg_res.status_code, 200, asg_res.content)
+
+            # 5-6. Admin creates student account in batch and enrolls batch into subject
+            st_res = self.c.post(
+                "/api/users/",
+                {
+                    "full_name": f"Student Sem{sem}",
+                    "roll_no": f"R{sem}01",
+                    "email": f"stu_sem{sem}@labora.edu",
+                    "username": f"stu_sem{sem}",
+                    "role": "student",
+                    "batch_id": batch_id,
+                    "password": "StuPassword1!",
+                },
+                format="json",
+            )
+            self.assertEqual(st_res.status_code, 201, st_res.content)
+            self.assertEqual(st_res.json()["batch_semester"], sem)
+
+            eb_res = self.c.post(f"/api/subjects/{subj_id}/enroll-batch/", {"batch_id": batch_id}, format="json")
+            self.assertEqual(eb_res.status_code, 200, eb_res.content)
+            self.assertEqual(eb_res.json()["enrolled"], 1)
+
+            # 7-8. Faculty logs in and sees ONLY their assigned subject with exact semester
+            self._login(f"fac_sem{sem}", "FacPassword1!")
+            rooms = self.c.get("/api/classrooms/").json()
+            self.assertEqual(len(rooms), 1)
+            self.assertEqual(rooms[0]["id"], subj_id)
+            self.assertEqual(rooms[0]["semester"], sem)
+
+            # 9. Faculty creates practical
+            p_res = self.c.post(
+                "/api/practicals/",
+                {
+                    "subject": subj_id,
+                    "experiment_no": 1,
+                    "title": f"Sem {sem} Echo Lab",
+                    "aim": "Read and echo number",
+                    "language": "python",
+                    "is_published": True,
+                },
+                format="json",
+            )
+            self.assertEqual(p_res.status_code, 201, p_res.content)
+            prac_id = p_res.json()["id"]
+
+            # 10-12. Student logs in, sees only assigned subject & practical, runs & submits code
+            self._login(f"stu_sem{sem}", "StuPassword1!")
+            stu_rooms = self.c.get("/api/classrooms/").json()
+            self.assertEqual([r["id"] for r in stu_rooms], [subj_id])
+            self.assertEqual(stu_rooms[0]["semester"], sem)
+
+            pracs = self.c.get(f"/api/practicals/?subject={subj_id}").json()
+            self.assertEqual([p["id"] for p in pracs], [prac_id])
+
+            run_res = self.c.post(
+                f"/api/workspace/{prac_id}/run/",
+                {"code": "x = input()\nprint('OUT-' + x)", "stdin": f"{sem}99"},
+                format="json",
+            )
+            self.assertEqual(run_res.status_code, 200, run_res.content)
+            exec_id = run_res.json()["id"]
+            self.assertIn(f"OUT-{sem}99", run_res.json()["stdout"])
+
+            sub_res = self.c.post(
+                f"/api/workspace/{prac_id}/submit/",
+                {"code": "x = input()\nprint('OUT-' + x)", "execution_id": exec_id},
+                format="json",
+            )
+            self.assertEqual(sub_res.status_code, 200, sub_res.content)
+            sub_id = sub_res.json()["submission"]["id"]
+
+            # 13-14. Faculty reviews submission -> requests correction -> student resubmits -> approves
+            self._login(f"fac_sem{sem}", "FacPassword1!")
+            cor_res = self.c.post(
+                f"/api/submissions/{sub_id}/request-correction/",
+                {"note": "Add docstring"},
+                format="json",
+            )
+            self.assertEqual(cor_res.status_code, 200, cor_res.content)
+            self.assertEqual(cor_res.json()["status"], "correction")
+
+            self._login(f"stu_sem{sem}", "StuPassword1!")
+            revised_code = "# verified\nx = input()\nprint('OUT-' + x)"
+            run2_res = self.c.post(
+                f"/api/workspace/{prac_id}/run/",
+                {"code": revised_code, "stdin": f"{sem}99"},
+                format="json",
+            )
+            self.assertEqual(run2_res.status_code, 200, run2_res.content)
+            sub2_res = self.c.post(
+                f"/api/workspace/{prac_id}/submit/",
+                {"code": revised_code, "execution_id": run2_res.json()["id"]},
+                format="json",
+            )
+            self.assertEqual(sub2_res.status_code, 200, sub2_res.content)
+
+            self._login(f"fac_sem{sem}", "FacPassword1!")
+            app_res = self.c.post(
+                f"/api/submissions/{sub_id}/approve/",
+                {"marks_awarded": 10, "result": f"Verified Sem {sem}", "note": f"Approved Sem {sem}"},
+                format="json",
+            )
+            self.assertEqual(app_res.status_code, 200, app_res.content)
+            self.assertEqual(app_res.json()["status"], "approved")
+
+            # 15. Student downloads approved PDF and DOCX record generated from Admin template
+            self._login(f"stu_sem{sem}", "StuPassword1!")
+            pdf_rec = self.c.get(f"/api/records/classroom/{subj_id}/?format=pdf&experiments=1")
+            self.assertEqual(pdf_rec.status_code, 200, pdf_rec.content)
+            self.assertTrue(pdf_rec.content.startswith(b"%PDF"))
+
+            docx_rec = self.c.get(f"/api/records/classroom/{subj_id}/?format=docx&experiments=1")
+            self.assertEqual(docx_rec.status_code, 200, docx_rec.content)
+            self.assertTrue(docx_rec.content.startswith(b"PK"))
+            with zipfile.ZipFile(io.BytesIO(docx_rec.content)) as zf:
+                doc_xml = zf.read("word/document.xml").decode("utf-8", errors="ignore")
+                self.assertIn(f"Sem {sem}", doc_xml)
+                self.assertIn(f"IMCA{sem}01", doc_xml)
+                self.assertIn(f"R{sem}01", doc_xml)
+
+    def test_invalid_integer_query_params_return_400(self):
+        self._login("int_admin", "AdminPassword1!")
+        subj = Subject.objects.create(code="BADQ1", name="Query Test", department=self.dept, semester=5)
+        self.assertEqual(self.c.get("/api/practicals/?subject=abc").status_code, 400)
+        self.assertEqual(self.c.get("/api/question-sections/?subject=abc").status_code, 400)
+        self.assertEqual(self.c.get("/api/questions/?section=abc").status_code, 400)
+        self.assertEqual(self.c.get(f"/api/records/subject/{subj.id}/?student=abc").status_code, 400)
+        self.assertEqual(self.c.post(f"/api/classrooms/{subj.id}/add-student/", {"student_id": "abc"}, format="json").status_code, 400)
+        self.assertEqual(self.c.post(f"/api/classrooms/{subj.id}/remove-student/", {"student_id": "abc"}, format="json").status_code, 400)
+
+
 

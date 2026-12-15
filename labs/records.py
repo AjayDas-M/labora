@@ -19,7 +19,7 @@ from docx.shared import Pt
 
 from accounts.models import CollegeSettings
 
-from .models import Classroom, Submission
+from .models import Submission
 
 
 class RecordRangeError(ValueError):
@@ -81,29 +81,15 @@ def record_entry(sub: Submission) -> dict:
 
 def record_context(student, target, submissions) -> dict:
     cs = CollegeSettings.load()
-    is_room = isinstance(target, Classroom)
 
-    if is_room:
-        subj_code = target.course_code
-        subj_name = target.subject_name
-        semester = str(student.semester or (target.subject.semester if target.subject else ""))
-        academic_year = target.batch or (target.subject.academic_year if target.subject else "")
-        prog_dept = target.programme or student.department
-    else:
-        subj_code = target.code
-        subj_name = target.name
-        semester = str(target.semester)
-        academic_year = target.academic_year
-        prog_dept = target.department or student.department
+    subj_code = target.code
+    subj_name = target.name
+    semester = str(student.batch.semester if student.batch else target.semester)
+    academic_year = target.academic_year or (student.batch.name if student.batch else "")
+    prog_dept = target.department or student.department
 
     template_path = None
-    if prog_dept and prog_dept.record_template:
-        try:
-            if os.path.exists(prog_dept.record_template.path):
-                template_path = prog_dept.record_template.path
-        except Exception:
-            template_path = None
-    if not template_path and cs.record_template:
+    if cs.record_template:
         try:
             if os.path.exists(cs.record_template.path):
                 template_path = cs.record_template.path
@@ -111,6 +97,7 @@ def record_context(student, target, submissions) -> dict:
             template_path = None
 
     dept_name = prog_dept.name if prog_dept else ""
+    batch_name = student.batch.name if student.batch else ""
     return {
         "college": cs,
         "logo_path": cs.logo.path if cs.logo else None,
@@ -122,12 +109,12 @@ def record_context(student, target, submissions) -> dict:
         "student": {
             "name": student.get_full_name() or student.username,
             "roll_no": student.roll_no,
-            "batch": student.batch,
+            "batch": batch_name,
             "department": dept_name,
         },
         "student_name": student.get_full_name() or student.username,
         "roll_no": student.roll_no,
-        "batch": student.batch,
+        "batch": batch_name,
         "department": dept_name,
         "subject": {
             "name": subj_name,
@@ -171,16 +158,21 @@ def _ensure_pdf_engine():
                 continue
 
 
-def build_pdf(ctx) -> bytes:
+def render_pdf_bytes(template_name: str, ctx: dict) -> bytes:
+    """Render a Django HTML template to PDF bytes via xhtml2pdf."""
     _ensure_pdf_engine()
     from xhtml2pdf import pisa  # noqa: PLC0415
 
-    html = render_to_string("labs/record.html", ctx)
+    html = render_to_string(template_name, ctx)
     buf = io.BytesIO()
     result = pisa.CreatePDF(html.encode("utf-8"), dest=buf)
     if result.err:
         raise RuntimeError(f"xhtml2pdf error: {result.err}")
     return buf.getvalue()
+
+
+def build_pdf(ctx) -> bytes:
+    return render_pdf_bytes("labs/record.html", ctx)
 
 
 def build_pdf_with_pages(ctx, pages_spec: str = "") -> tuple[bytes, int, int]:
@@ -213,13 +205,14 @@ def build_docx(ctx) -> bytes:
     tpl_path = ctx.get("template_path")
     if tpl_path:
         try:
-            return _build_docx_from_template(ctx, tpl_path)
+            return render_docxtpl_bytes(tpl_path, ctx)
         except Exception:
             pass  # Fall through to programmatic on any template error
     return _build_docx_programmatic(ctx)
 
 
-def _build_docx_from_template(ctx, template_path: str) -> bytes:
+def render_docxtpl_bytes(template_path: str, ctx: dict) -> bytes:
+    """Render a Jinja2 DOCX template via docxtpl and return DOCX bytes."""
     from docxtpl import DocxTemplate  # noqa: PLC0415
 
     tpl = DocxTemplate(template_path)

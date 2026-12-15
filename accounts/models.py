@@ -1,5 +1,8 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 import secrets
 
@@ -7,16 +10,14 @@ import secrets
 class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=20, unique=True)
-    record_template = models.FileField(
-        upload_to="templates/programme/",
-        null=True,
-        blank=True,
-        help_text="Common Word lab record template shared by all batches and subjects in this programme.",
-    )
-    template_uploaded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(Lower("code"), name="uniq_dept_code_ci"),
+            models.UniqueConstraint(Lower("name"), name="uniq_dept_name_ci"),
+        ]
 
     def __str__(self):
         return f"{self.code} - {self.name}"
@@ -31,6 +32,15 @@ class Batch(models.Model):
     class Meta:
         ordering = ["-name", "department__name"]
         unique_together = [("name", "department")]
+        constraints = [
+            models.CheckConstraint(condition=Q(semester__gte=1) & Q(semester__lte=10), name="chk_batch_semester_1_10"),
+            models.UniqueConstraint("department", Lower("name"), name="uniq_batch_dept_name_ci"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.semester is None or isinstance(self.semester, bool) or self.semester < 1 or self.semester > 10:
+            raise ValidationError({"semester": "Semester must be an integer between 1 and 10."})
 
     def __str__(self):
         return f"{self.department.code} - {self.name} (Sem {self.semester})"
@@ -52,7 +62,6 @@ class User(AbstractUser):
     designation = models.CharField(max_length=120, blank=True, help_text="Faculty designation (e.g. Associate Professor).")
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.SET_NULL, related_name="users")
     roll_no = models.CharField(max_length=40, blank=True)
-    semester = models.PositiveSmallIntegerField(null=True, blank=True)
     batch = models.ForeignKey(
         Batch, null=True, blank=True, on_delete=models.SET_NULL, related_name="users"
     )
@@ -71,6 +80,34 @@ class User(AbstractUser):
     password_reset_token = models.CharField(max_length=64, blank=True, default=None, unique=True, null=True)
     password_reset_token_expires = models.DateTimeField(null=True, blank=True)
     password_reset_token_used = models.BooleanField(default=False)
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(Lower("username"), name="uniq_user_username_ci"),
+            models.UniqueConstraint(Lower("email"), condition=~Q(email=""), name="uniq_user_email_ci"),
+            models.UniqueConstraint(
+                Lower("roll_no"),
+                condition=Q(role="student") & ~Q(roll_no=""),
+                name="uniq_student_roll_no_ci",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.batch_id and self.role != self.Role.STUDENT:
+            raise ValidationError({"batch": "Only students can be assigned to an academic batch."})
+        if self.batch_id and self.department_id and self.batch.department_id != self.department_id:
+            self.department_id = self.batch.department_id
+
+    def save(self, *args, **kwargs):
+        if kwargs.get("update_fields") is None:
+            if self.batch_id and self.role == self.Role.STUDENT:
+                self.department_id = self.batch.department_id
+            if not self.is_active:
+                self.status = self.AccountStatus.DISABLED
+            elif self.status == self.AccountStatus.DISABLED:
+                self.is_active = False
+        super().save(*args, **kwargs)
 
     @property
     def role_label(self):
@@ -168,21 +205,19 @@ class User(AbstractUser):
         return False
 
 
-class SubjectAssignment(models.Model):
-    class Role(models.TextChoices):
-        STUDENT = "student", "Student"
-        TEACHER = "teacher", "Teacher"
+class SubjectMembership(models.Model):
+    """Links teachers and students to subjects; the role comes from the User table."""
 
-    subject = models.ForeignKey("Subject", on_delete=models.CASCADE, related_name="assignments")
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subject_assignments")
-    role = models.CharField(max_length=10, choices=Role.choices)
+    subject = models.ForeignKey("Subject", on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subject_memberships")
 
     class Meta:
-        unique_together = [("subject", "user", "role")]
-        ordering = ["subject", "role", "user__username"]
+        db_table = "accounts_subject_membership"
+        unique_together = [("subject", "user")]
+        ordering = ["subject", "user__username"]
 
     def __str__(self):
-        return f"{self.subject.code} – {self.user} ({self.role})"
+        return f"{self.subject.code} – {self.user} ({self.user.role})"
 
 
 class Subject(models.Model):
@@ -191,45 +226,64 @@ class Subject(models.Model):
     semester = models.PositiveSmallIntegerField(default=1)
     academic_year = models.CharField(max_length=20, blank=True, help_text="e.g. 2026-27")
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="subjects")
-    batch_ref = models.ForeignKey(Batch, null=True, blank=True, on_delete=models.SET_NULL, related_name="subjects")
 
     @property
     def teachers(self):
         """Users assigned as teachers for this subject."""
         return User.objects.filter(
-            subject_assignments__subject=self,
-            subject_assignments__role=SubjectAssignment.Role.TEACHER,
+            subject_memberships__subject=self,
+            role=User.Role.TEACHER,
         )
 
     @property
     def students(self):
-        """Users assigned as students for this subject."""
+        """Users enrolled as students for this subject."""
         return User.objects.filter(
-            subject_assignments__subject=self,
-            subject_assignments__role=SubjectAssignment.Role.STUDENT,
+            subject_memberships__subject=self,
+            role=User.Role.STUDENT,
         )
 
+    def _invalidate_membership_cache(self):
+        cache = getattr(self, "_prefetched_objects_cache", None)
+        if cache is not None:
+            cache.pop("memberships", None)
+
     def add_teacher(self, user):
-        SubjectAssignment.objects.get_or_create(subject=self, user=user, role=SubjectAssignment.Role.TEACHER)
+        SubjectMembership.objects.get_or_create(subject=self, user=user)
+        self._invalidate_membership_cache()
 
     def add_student(self, user):
-        SubjectAssignment.objects.get_or_create(subject=self, user=user, role=SubjectAssignment.Role.STUDENT)
+        SubjectMembership.objects.get_or_create(subject=self, user=user)
+        self._invalidate_membership_cache()
 
     def remove_teacher(self, user):
-        SubjectAssignment.objects.filter(subject=self, user=user, role=SubjectAssignment.Role.TEACHER).delete()
+        SubjectMembership.objects.filter(subject=self, user=user, user__role=User.Role.TEACHER).delete()
+        self._invalidate_membership_cache()
 
     def remove_student(self, user):
-        SubjectAssignment.objects.filter(subject=self, user=user, role=SubjectAssignment.Role.STUDENT).delete()
+        SubjectMembership.objects.filter(subject=self, user=user, user__role=User.Role.STUDENT).delete()
+        self._invalidate_membership_cache()
 
     def clear_teachers(self):
-        SubjectAssignment.objects.filter(subject=self, role=SubjectAssignment.Role.TEACHER).delete()
+        SubjectMembership.objects.filter(subject=self, user__role=User.Role.TEACHER).delete()
+        self._invalidate_membership_cache()
 
     def clear_students(self):
-        SubjectAssignment.objects.filter(subject=self, role=SubjectAssignment.Role.STUDENT).delete()
+        SubjectMembership.objects.filter(subject=self, user__role=User.Role.STUDENT).delete()
+        self._invalidate_membership_cache()
 
     class Meta:
         ordering = ["semester", "code"]
         unique_together = [("code", "academic_year")]
+        constraints = [
+            models.CheckConstraint(condition=Q(semester__gte=1) & Q(semester__lte=10), name="chk_subject_semester_1_10"),
+            models.UniqueConstraint(Lower("code"), Lower("academic_year"), name="uniq_subject_code_year_ci"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.semester is None or isinstance(self.semester, bool) or self.semester < 1 or self.semester > 10:
+            raise ValidationError({"semester": "Semester must be an integer between 1 and 10."})
 
     def __str__(self):
         return f"{self.code} - {self.name}"
@@ -244,7 +298,7 @@ class CollegeSettings(models.Model):
     record_title = models.CharField(max_length=120, default="LABORATORY RECORD")
     record_footer = models.CharField(max_length=200, blank=True,
                                      default="Certified bonafide record of work done by the student.")
-    students_secure_browser_only = models.BooleanField(
+    secure_browser_enabled = models.BooleanField(
         default=False,
         help_text="If on, students can only sign in from the LABORA Secure Browser.",
     )

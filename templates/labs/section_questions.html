@@ -104,23 +104,18 @@
     <tr>
       <th class="col-qno">Q.No</th>
       <th>Question</th>
-      <th class="col-marks">Marks</th>
     </tr>
     {% for q in questions %}
     <tr>
       <td class="col-qno">{{ q.question_no }}</td>
       <td class="q-text">{{ q.text }}</td>
-      <td class="col-marks">{% if q.marks %}{{ q.marks }}{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
 
   <table class="footer-table">
     <tr>
-      <td>
-        Approved by: {{ section.approved_by }}
-        {% if section.approved_at %}&nbsp;|&nbsp;Date: {{ section.approved_at }}{% endif %}
-      </td>
+      <td>Created by: {{ section.created_by }}</td>
       <td class="right">Generated: {{ generated_at }}</td>
     </tr>
   </table>

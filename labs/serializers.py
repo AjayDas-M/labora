@@ -1,12 +1,12 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from accounts.models import Department
+from accounts.models import Department, Subject, User
+from accounts.serializers import StrictSemesterField, subject_members_for_role
 
-from .executor import normalize_language
+from .executor import compare_output, normalize_language
 from .models import (
     ActivityEvent,
-    Classroom,
     CodeVersion,
     Execution,
     Practical,
@@ -17,68 +17,106 @@ from .models import (
 )
 
 
-class ClassroomSerializer(serializers.ModelSerializer):
-    programme_name = serializers.CharField(source="programme.name", read_only=True, default="")
+class ClassroomSubjectSerializer(serializers.ModelSerializer):
+    """Subject-backed compatibility serializer for classroom endpoints used by Faculty/Student portals."""
+
+    course_code = serializers.CharField(source="code", required=False)
+    subject_name = serializers.CharField(source="name", required=False)
+    programme = serializers.PrimaryKeyRelatedField(
+        source="department", queryset=Department.objects.all(), required=False, allow_null=True
+    )
+    programme_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    programme_name = serializers.CharField(source="department.name", read_only=True, default="")
+    batch = serializers.CharField(source="academic_year", required=False, allow_blank=True)
+    semester = StrictSemesterField(default=1)
+    join_code = serializers.SerializerMethodField()
+    subject = serializers.IntegerField(source="id", read_only=True)
+    created_by = serializers.SerializerMethodField()
     faculty_names = serializers.SerializerMethodField()
     student_count = serializers.SerializerMethodField()
     practical_count = serializers.SerializerMethodField()
     pending_count = serializers.SerializerMethodField()
+    created_at = serializers.SerializerMethodField()
 
     class Meta:
-        model = Classroom
+        model = Subject
         fields = [
             "id", "name", "course_code", "subject_name",
             "programme", "programme_code", "programme_name",
-            "batch", "join_code", "subject",
+            "batch", "semester", "join_code", "subject",
             "created_by", "faculty_names", "student_count",
             "practical_count", "pending_count", "created_at",
         ]
-        read_only_fields = ["join_code", "created_by", "created_at"]
+        extra_kwargs = {"name": {"required": False}}
+
+    def to_internal_value(self, data):
+        mutable = dict(data)
+        if not mutable.get("subject_name") and mutable.get("name"):
+            mutable["subject_name"] = mutable["name"]
+        elif not mutable.get("name") and mutable.get("subject_name"):
+            mutable["name"] = mutable["subject_name"]
+        return super().to_internal_value(mutable)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["programme_code"] = instance.department.code if instance.department else ""
+        return data
 
     def validate(self, attrs):
-        course_code = (attrs.get("course_code") or (self.instance.course_code if self.instance else "")).strip().upper()
+        inst = self.instance
+        course_code = (attrs.get("code") or (inst.code if inst else "")).strip().upper()
         if not course_code:
             raise serializers.ValidationError({"course_code": "Course code is required."})
-        attrs["course_code"] = course_code
+        attrs["code"] = course_code
 
-        prog = attrs.get("programme", self.instance.programme if self.instance else None)
-        prog_code = (attrs.get("programme_code") or (self.instance.programme_code if self.instance else "")).strip()
-        if prog and not prog_code:
-            prog_code = prog.code
-        elif prog_code and not prog:
+        name = (attrs.get("name") or (inst.name if inst else "")).strip()
+        if not name:
+            raise serializers.ValidationError({"subject_name": "Subject name is required."})
+        attrs["name"] = name
+
+        prog = attrs.get("department", inst.department if inst else None)
+        prog_code = attrs.pop("programme_code", "").strip()
+        if prog_code and not prog:
             prog = Department.objects.filter(code__iexact=prog_code).first()
-            if prog:
-                prog_code = prog.code
-        attrs["programme"] = prog
-        attrs["programme_code"] = prog_code
+        if not prog:
+            prog = Department.objects.first()
+        if not prog:
+            raise serializers.ValidationError({"programme": "A department/programme must exist first."})
+        attrs["department"] = prog
 
-        batch = (attrs.get("batch") if "batch" in attrs else (self.instance.batch if self.instance else "")).strip()
-        attrs["batch"] = batch
+        batch = (attrs.get("academic_year") if "academic_year" in attrs else (inst.academic_year if inst else "")).strip()[:20]
+        attrs["academic_year"] = batch
 
-        qs = Classroom.objects.filter(
-            course_code__iexact=course_code,
-            batch__iexact=batch,
-            programme_code__iexact=prog_code,
-        )
-        if self.instance:
-            qs = qs.exclude(pk=self.instance.pk)
+        qs = Subject.objects.filter(code__iexact=course_code, academic_year__iexact=batch)
+        if inst:
+            qs = qs.exclude(pk=inst.pk)
         if qs.exists():
             raise serializers.ValidationError(
-                {"detail": f"A classroom for {course_code}" + (f" ({batch})" if batch else "") + " already exists."}
+                {"detail": f"A subject/classroom for {course_code}" + (f" ({batch})" if batch else "") + " already exists."}
             )
         return attrs
 
+    def get_join_code(self, obj):
+        return f"{obj.code[:3].upper()}{obj.id:03d}"[:12]
+
+    def get_created_by(self, obj):
+        teachers = sorted(subject_members_for_role(obj, User.Role.TEACHER), key=lambda t: t.id)
+        return teachers[0].id if teachers else None
+
     def get_faculty_names(self, obj):
-        names = [t.get_full_name() or t.username for t in obj.teachers.all()]
-        if not names and obj.created_by:
-            names = [obj.created_by.get_full_name() or obj.created_by.username]
-        return names
+        return [t.get_full_name() or t.username for t in subject_members_for_role(obj, User.Role.TEACHER)]
 
     def get_student_count(self, obj):
-        return obj.students.count()
+        return len(subject_members_for_role(obj, User.Role.STUDENT))
 
     def get_practical_count(self, obj):
         req = self.context.get("request")
+        cache = getattr(obj, "_prefetched_objects_cache", {})
+        if "practicals" in cache:
+            pracs = list(obj.practicals.all())
+            if req and req.user.is_authenticated and req.user.is_student:
+                return sum(1 for p in pracs if p.is_published)
+            return len(pracs)
         qs = obj.practicals.all()
         if req and req.user.is_authenticated and req.user.is_student:
             qs = qs.filter(is_published=True)
@@ -86,20 +124,31 @@ class ClassroomSerializer(serializers.ModelSerializer):
 
     def get_pending_count(self, obj):
         return Submission.objects.filter(
-            practical__classroom=obj, status=Submission.Status.SUBMITTED
+            practical__subject=obj, status=Submission.Status.SUBMITTED
         ).count()
+
+    def get_created_at(self, obj):
+        return None
 
 
 class PracticalTestCaseSerializer(serializers.ModelSerializer):
+    order = serializers.IntegerField(source="test_case_no", required=False)
+
     class Meta:
         model = PracticalTestCase
-        fields = ["id", "order", "input_data", "expected_output", "is_hidden"]
+        fields = [
+            "id", "test_case_no", "order", "input_data", "expected_output",
+            "is_hidden", "is_active", "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_at", "updated_at"]
+        extra_kwargs = {"test_case_no": {"required": False}}
 
 
 class PracticalSerializer(serializers.ModelSerializer):
-    subject_name = serializers.SerializerMethodField()
-    subject_code = serializers.SerializerMethodField()
-    classroom_name = serializers.CharField(source="classroom.name", read_only=True, default="")
+    subject_name = serializers.CharField(source="subject.name", read_only=True, default="")
+    subject_code = serializers.CharField(source="subject.code", read_only=True, default="")
+    classroom = serializers.IntegerField(source="subject_id", read_only=True)
+    aim = serializers.CharField(source="question", read_only=True)
     language_label = serializers.CharField(source="get_language_display", read_only=True)
     status = serializers.SerializerMethodField()
     test_cases = PracticalTestCaseSerializer(many=True, required=False)
@@ -107,93 +156,60 @@ class PracticalSerializer(serializers.ModelSerializer):
     class Meta:
         model = Practical
         fields = [
-            "id", "subject", "subject_name", "subject_code",
-            "classroom", "classroom_name",
-            "experiment_no", "title", "aim", "question", "constraints",
-            "language", "language_label", "starter_code", "expected_structure",
-            "sample_input", "sample_output", "extra_instructions",
-            "time_limit", "memory_limit", "comparison_mode",
-            "submission_instructions", "submission_type",
-            "max_marks", "evaluation_criteria", "required_details",
+            "id", "subject", "subject_name", "subject_code", "classroom",
+            "experiment_no", "title", "aim", "question",
+            "language", "language_label", "starter_code", "sample_input",
             "restricted", "require_secure_browser",
-            "is_published", "status", "due_date", "test_cases", "created_at",
+            "is_published", "status", "due_date", "created_by", "created_at",
+            "test_cases",
         ]
-        read_only_fields = ["created_at"]
-
-    def get_subject_name(self, obj):
-        if obj.classroom:
-            return obj.classroom.subject_name
-        return obj.subject.name if obj.subject else ""
-
-    def get_subject_code(self, obj):
-        if obj.classroom:
-            return obj.classroom.course_code
-        return obj.subject.code if obj.subject else ""
+        read_only_fields = ["created_by", "created_at"]
 
     def get_status(self, obj):
         return "published" if obj.is_published else "draft"
 
     def to_internal_value(self, data):
         mutable = dict(data)
+        if not mutable.get("subject") and mutable.get("classroom"):
+            mutable["subject"] = mutable["classroom"]
+        if not (mutable.get("question") or "").strip() and (mutable.get("aim") or "").strip():
+            mutable["question"] = mutable["aim"]
         if "language" in mutable and mutable["language"]:
             mutable["language"] = normalize_language(str(mutable["language"]))
         if "status" in mutable and "is_published" not in mutable:
             mutable["is_published"] = str(mutable["status"]).lower() == "published"
-        if "max_marks" in mutable and mutable["max_marks"] == "":
-            mutable["max_marks"] = None
         if "due_date" in mutable and mutable["due_date"] == "":
             mutable["due_date"] = None
         return super().to_internal_value(mutable)
 
     def validate(self, attrs):
         inst = self.instance
-        classroom = attrs.get("classroom", inst.classroom if inst else None)
         subject = attrs.get("subject", inst.subject if inst else None)
-        if not classroom and not subject:
-            raise serializers.ValidationError({"classroom": "Either classroom or subject is required."})
-        if classroom and not subject and classroom.subject:
-            attrs["subject"] = classroom.subject
+        if not subject:
+            raise serializers.ValidationError({"subject": "Subject is required."})
 
         exp_no = attrs.get("experiment_no", inst.experiment_no if inst else None)
         if exp_no is None or exp_no < 1:
             raise serializers.ValidationError({"experiment_no": "Experiment number must be 1 or more."})
 
-        if classroom:
-            dup_qs = Practical.objects.filter(classroom=classroom, experiment_no=exp_no)
-            if inst:
-                dup_qs = dup_qs.exclude(pk=inst.pk)
-            if dup_qs.exists():
-                raise serializers.ValidationError({"experiment_no": f"Experiment {exp_no} already exists in this classroom."})
-        elif subject:
-            dup_qs = Practical.objects.filter(classroom__isnull=True, subject=subject, experiment_no=exp_no)
-            if inst:
-                dup_qs = dup_qs.exclude(pk=inst.pk)
-            if dup_qs.exists():
-                raise serializers.ValidationError({"experiment_no": f"Experiment {exp_no} already exists in this subject."})
-
-        max_marks = attrs.get("max_marks", inst.max_marks if inst else None)
-        criteria = attrs.get("evaluation_criteria", inst.evaluation_criteria if inst else [])
-        if max_marks is not None and float(max_marks) <= 0:
-            raise serializers.ValidationError({"max_marks": "Maximum marks must be a positive number."})
-        if criteria:
-            total = 0.0
-            for c in criteria:
-                if not str(c.get("name", "")).strip() or c.get("marks") in (None, ""):
-                    raise serializers.ValidationError({"evaluation_criteria": "Every criterion needs a name and marks."})
-                total += float(c["marks"])
-            if max_marks is not None and abs(total - float(max_marks)) > 1e-6:
-                raise serializers.ValidationError(
-                    {"evaluation_criteria": f"Criteria add up to {total:g} but maximum marks is {float(max_marks):g}."}
-                )
+        dup_qs = Practical.objects.filter(subject=subject, experiment_no=exp_no)
+        if inst:
+            dup_qs = dup_qs.exclude(pk=inst.pk)
+        if dup_qs.exists():
+            raise serializers.ValidationError({"experiment_no": f"Experiment {exp_no} already exists in this subject."})
 
         is_pub = attrs.get("is_published", inst.is_published if inst else True)
         tcs = attrs.get("test_cases")
-        if is_pub and classroom is not None and tcs is not None:
-            filled = [t for t in tcs if str(t.get("expected_output", "")).strip() != ""]
-            if not filled:
-                raise serializers.ValidationError({"test_cases": "Add at least one test case with an expected output before publishing."})
-            if any(str(t.get("expected_output", "")).strip() == "" and str(t.get("input_data", "")).strip() != "" for t in tcs):
-                raise serializers.ValidationError({"test_cases": "Every test case needs an expected output."})
+        if is_pub and tcs is not None and len(tcs) > 0:
+            has_content = any(
+                str(t.get("expected_output", "")).strip() != "" or str(t.get("input_data", "")).strip() != ""
+                for t in tcs
+            )
+            if has_content and any(
+                str(t.get("expected_output", "")).strip() == "" and str(t.get("input_data", "")).strip() != ""
+                for t in tcs
+            ):
+                raise serializers.ValidationError({"test_cases": "Every test case with input needs an expected output."})
 
         return attrs
 
@@ -202,18 +218,26 @@ class PracticalSerializer(serializers.ModelSerializer):
             return
         practical.test_cases.all().delete()
         objs = []
-        for idx, tc in enumerate(tcs_data, start=1):
+        used_nos = set()
+        next_no = 1
+        for tc in tcs_data:
             inp = str(tc.get("input_data", "") or "")
             out = str(tc.get("expected_output", "") or "")
             if not inp.strip() and not out.strip():
                 continue
+            no = tc.get("test_case_no") or next_no
+            while no in used_nos:
+                no += 1
+            used_nos.add(no)
+            next_no = max(next_no, no + 1)
             objs.append(
                 PracticalTestCase(
                     practical=practical,
-                    order=tc.get("order") or idx,
+                    test_case_no=no,
                     input_data=inp,
                     expected_output=out,
                     is_hidden=bool(tc.get("is_hidden", False)),
+                    is_active=bool(tc.get("is_active", True)),
                 )
             )
         if objs:
@@ -222,8 +246,6 @@ class PracticalSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         tcs_data = validated_data.pop("test_cases", None)
-        if not validated_data.get("aim") and validated_data.get("question"):
-            validated_data["aim"] = validated_data["question"][:400]
         practical = super().create(validated_data)
         self._sync_test_cases(practical, tcs_data)
         return practical
@@ -231,8 +253,6 @@ class PracticalSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         tcs_data = validated_data.pop("test_cases", None)
-        if "question" in validated_data and not validated_data.get("aim") and not instance.aim:
-            validated_data["aim"] = validated_data["question"][:400]
         practical = super().update(instance, validated_data)
         self._sync_test_cases(practical, tcs_data)
         return practical
@@ -267,35 +287,79 @@ class StudentPracticalSerializer(PracticalSerializer):
 
     def get_visible_tests(self, obj):
         return [
-            {"id": tc.id, "order": tc.order, "input_data": tc.input_data, "expected_output": tc.expected_output}
-            for tc in obj.test_cases.filter(is_hidden=False).order_by("order", "id")
+            {
+                "id": tc.id,
+                "test_case_no": tc.test_case_no,
+                "order": tc.test_case_no,
+                "input_data": tc.input_data,
+                "expected_output": tc.expected_output,
+            }
+            for tc in obj.test_cases.filter(is_active=True, is_hidden=False).order_by("test_case_no", "id")
         ]
 
     def get_hidden_test_count(self, obj):
-        return obj.test_cases.filter(is_hidden=True).count()
+        return obj.test_cases.filter(is_active=True, is_hidden=True).count()
 
 
 class ExecutionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Execution
-        fields = ["id", "stdin", "stdout", "stderr", "compile_output", "status", "time", "memory", "created_at"]
+        fields = [
+            "id", "test_case", "stdin", "stdout", "stderr",
+            "compile_output", "status", "time", "memory", "created_at",
+        ]
 
 
 class VersionSerializer(serializers.ModelSerializer):
     class Meta:
         model = CodeVersion
-        fields = ["id", "number", "code", "reason", "created_at"]
+        fields = ["id", "number", "code", "created_at"]
 
 
 class EventSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    blocked = serializers.SerializerMethodField()
+    origin = serializers.SerializerMethodField()
 
     class Meta:
         model = ActivityEvent
         fields = [
             "id", "kind", "kind_label", "chars", "detail",
-            "blocked", "origin", "session_id", "client_time", "created_at", "secure_browser",
+            "blocked", "origin", "client_time", "created_at", "secure_browser",
         ]
+
+    def get_blocked(self, obj):
+        return obj.detail.get("blocked") if isinstance(obj.detail, dict) else None
+
+    def get_origin(self, obj):
+        return obj.detail.get("origin", "") if isinstance(obj.detail, dict) else ""
+
+
+def compute_submission_test_results(sub: Submission) -> list[dict]:
+    """Derive per-test-case pass/fail summary from Execution records linked to PracticalTestCase."""
+    if not sub.practical_id:
+        return []
+    tcs = list(sub.practical.test_cases.filter(is_active=True).order_by("test_case_no", "id"))
+    if not tcs:
+        return []
+    latest_by_tc = {}
+    for ex in sub.executions.filter(test_case__isnull=False).order_by("created_at", "id"):
+        if ex.code == sub.code:
+            latest_by_tc[ex.test_case_id] = ex
+    out = []
+    for tc in tcs:
+        ex = latest_by_tc.get(tc.id)
+        if ex is None:
+            continue
+        ok = ex.status == "Accepted" and compare_output(ex.stdout, tc.expected_output, "trim")
+        out.append({
+            "id": tc.id,
+            "test_case_no": tc.test_case_no,
+            "is_hidden": tc.is_hidden,
+            "passed": ok,
+            "status": ex.status if ex.status != "Accepted" or ok else "Wrong Answer",
+        })
+    return out
 
 
 class SubmissionSerializer(serializers.ModelSerializer):
@@ -305,50 +369,41 @@ class SubmissionSerializer(serializers.ModelSerializer):
     locked = serializers.BooleanField(source="is_locked", read_only=True)
     practical_title = serializers.SerializerMethodField()
     experiment_no = serializers.SerializerMethodField()
+    test_results = serializers.SerializerMethodField()
 
     class Meta:
         model = Submission
         fields = [
-            "id", "practical", "practical_title", "experiment_no", "classroom",
-            "practical_title_snapshot", "student", "student_name", "student_email", "roll_no",
+            "id", "practical", "practical_title", "experiment_no",
+            "student", "student_name", "student_email", "roll_no",
             "code", "status", "locked", "result", "teacher_note",
-            "marks_awarded", "criteria_scores", "test_results",
-            "started_at", "updated_at", "submitted_at", "approved_at", "record_execution",
+            "started_at", "updated_at", "submitted_at", "approved_at",
+            "approved_by", "record_execution", "test_results",
         ]
 
     def get_student_name(self, obj):
         return obj.student.get_full_name() or obj.student.username
 
     def get_practical_title(self, obj):
-        return obj.practical.title if obj.practical else obj.practical_title_snapshot
+        return obj.practical.title if obj.practical else "Archived Practical"
 
     def get_experiment_no(self, obj):
         return obj.practical.experiment_no if obj.practical else None
 
+    def get_test_results(self, obj):
+        return compute_submission_test_results(obj)
+
 
 class SectionQuestionSerializer(serializers.ModelSerializer):
-    status_label = serializers.CharField(source="get_status_display", read_only=True)
-    approved_by_name = serializers.SerializerMethodField()
-
     class Meta:
         model = SectionQuestion
-        fields = [
-            "id", "section", "question_no", "text", "marks",
-            "status", "status_label", "approved_by", "approved_by_name",
-            "approved_at", "rejection_reason", "created_at", "updated_at",
-        ]
-        read_only_fields = ["status", "approved_by", "approved_at", "created_at", "updated_at"]
-
-    def get_approved_by_name(self, obj):
-        return obj.approved_by.get_full_name() if obj.approved_by else ""
+        fields = ["id", "section", "question_no", "text", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
 
 
 class QuestionSectionSerializer(serializers.ModelSerializer):
     questions = SectionQuestionSerializer(many=True, read_only=True)
-    status_label = serializers.CharField(source="get_status_display", read_only=True)
-    approved_by_name = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
-    all_questions_approved = serializers.BooleanField(read_only=True)
     question_count = serializers.SerializerMethodField()
     subject_name = serializers.CharField(source="subject.name", read_only=True)
     subject_code = serializers.CharField(source="subject.code", read_only=True)
@@ -358,15 +413,10 @@ class QuestionSectionSerializer(serializers.ModelSerializer):
         fields = [
             "id", "subject", "subject_name", "subject_code",
             "section_number", "title", "description",
-            "status", "status_label",
-            "approved_by", "approved_by_name", "approved_at", "rejection_reason",
             "created_by", "created_by_name", "created_at", "updated_at",
-            "all_questions_approved", "question_count", "questions",
+            "question_count", "questions",
         ]
-        read_only_fields = ["status", "approved_by", "approved_at", "created_at", "updated_at"]
-
-    def get_approved_by_name(self, obj):
-        return obj.approved_by.get_full_name() if obj.approved_by else ""
+        read_only_fields = ["created_by", "created_at", "updated_at"]
 
     def get_created_by_name(self, obj):
         return obj.created_by.get_full_name() if obj.created_by else ""

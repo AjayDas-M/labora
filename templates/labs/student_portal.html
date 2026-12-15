@@ -238,7 +238,7 @@ button.vp{width:100%;cursor:pointer;text-align:left}
   var LOGO = "{% static 'labs/logo.png' %}";
   var esc = LaboraAPI.esc, ini = LaboraAPI.initials;
   function $(s){ return document.querySelector(s); }
-  function toast(m){ var t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(function(){t.hidden=true},3000); }
+  function toast(m){ LaboraAPI.toast(m, null, 3000); }
 
   var DB = {
     me: null,
@@ -367,7 +367,7 @@ button.vp{width:100%;cursor:pointer;text-align:left}
     var l = filtered(list).length, tot = list.length;
     var totTxt = l===tot ? tot+' practical'+(tot===1?'':'s') : l+' of '+tot+' practicals';
     return '<nav class="crumb"><a href="#dashboard">My Practicals</a><span aria-hidden="true">/</span><span>'+esc(r.name)+'</span></nav>'+
-      '<div class="ph"><div><span class="code">'+esc(r.course_code)+'</span><h1>'+esc(r.subject_name)+'</h1><small>'+esc(r.name)+' · '+esc(fac)+'</small></div></div>'+
+      '<div class="ph"><div><span class="code">'+esc(r.course_code)+'</span><h1>'+esc(r.subject_name)+'</h1><small>'+esc(r.name)+(r.semester?' · Semester '+esc(r.semester):'')+' · '+esc(fac)+'</small></div></div>'+
       '<div class="lay"><section aria-label="Practicals"><div class="sbar"><div class="sfield"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="sin" id="sq" type="search" placeholder="Search Practicals" value="'+esc(SF.q)+'"></div><span class="total" id="total">'+totTxt+'</span></div>'+
       '<div class="plist" id="plist">'+plist(rid, list)+'</div></section><aside class="fp" id="fp">'+fpanel(list)+'</aside></div>';
   }

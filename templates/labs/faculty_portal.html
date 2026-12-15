@@ -225,9 +225,8 @@ textarea.inp{height:auto}.inp.ta{padding:12px 14px;min-height:84px;resize:vertic
 <script>
 (function(){
   var LOGO = "{% static 'labs/logo.png' %}";
-  var esc = LaboraAPI.esc, ini = LaboraAPI.initials;
+  var esc = LaboraAPI.esc, ini = LaboraAPI.initials, toast = LaboraAPI.toast;
   function $(s, r){ return (r || document).querySelector(s); }
-  function toast(m){ var t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true},2800); }
 
   var DB = {
     me: null,
@@ -336,7 +335,7 @@ textarea.inp{height:auto}.inp.ta{padding:12px 14px;min-height:84px;resize:vertic
     var T = [['students','Students'],['practicals','Practicals'],['subs','Submissions'+(pend?' ('+pend+')':'')]];
     if(TAB!=='students' && TAB!=='practicals' && TAB!=='subs') TAB='students';
     return '<nav class="crumb" aria-label="Breadcrumb"><a href="#rooms">My Classrooms</a><span aria-hidden="true">/</span><span>'+esc(r.name)+'</span></nav>'+
-      '<div class="rhead"><div><h1 class="t">'+esc(r.course_code)+' – '+esc(r.subject_name)+'</h1><p class="batchlbl">'+esc(r.programme_code)+(r.batch?' · '+esc(r.batch):'')+' · Join code: <b>'+esc(r.join_code)+'</b></p></div>'+
+      '<div class="rhead"><div><h1 class="t">'+esc(r.course_code)+' – '+esc(r.subject_name)+'</h1><p class="batchlbl">'+esc(r.programme_code)+(r.batch?' · '+esc(r.batch):'')+(r.semester?' · Semester '+esc(r.semester):'')+' · Join code: <b>'+esc(r.join_code)+'</b></p></div>'+
       '<div class="acts"><button class="btn alt" data-copy="'+esc(r.join_code)+'">'+ICO.copy+'Copy code</button><button class="btn" data-act="setup" data-room="'+id+'">'+ICO.user+'Add students</button></div></div>'+
       '<div class="sum"><div class="sumc"><span class="sic">'+ICO.user+'</span><div><small>Total Students</small><b>'+sts.length+'</b></div></div><div class="sumc"><span class="sic">'+ICO.clock+'</span><div><small>Pending Approval</small><b>'+pend+'</b></div></div></div>'+
       '<div class="tabs" role="tablist">'+T.map(function(t){ return '<button role="tab" data-tab="'+t[0]+'" aria-selected="'+(TAB===t[0])+'">'+t[1]+'</button>'; }).join('')+'</div>'+tabBody(r, sts, subs);

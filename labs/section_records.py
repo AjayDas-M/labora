@@ -7,13 +7,14 @@ DOCX → docxtpl when admin has uploaded a section template,
 """
 import io
 
-from django.template.loader import render_to_string
 from django.utils import timezone
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 
 from accounts.models import CollegeSettings
+
+from .records import render_docxtpl_bytes, render_pdf_bytes
 
 
 def section_context(section, questions) -> dict:
@@ -22,10 +23,10 @@ def section_context(section, questions) -> dict:
         {
             "question_no": q.question_no,
             "text": q.text,
-            "marks": q.marks,
         }
         for q in questions
     ]
+    created_by_name = section.created_by.get_full_name() or section.created_by.username if section.created_by else ""
     return {
         "college": cs,
         "logo_path": cs.logo.path if cs.logo else None,
@@ -37,11 +38,7 @@ def section_context(section, questions) -> dict:
             "description": section.description,
             "subject_name": section.subject.name,
             "subject_code": section.subject.code,
-            "approved_by": section.approved_by.get_full_name() if section.approved_by else "",
-            "approved_at": (
-                timezone.localtime(section.approved_at).strftime("%d-%m-%Y")
-                if section.approved_at else ""
-            ),
+            "created_by": created_by_name,
         },
         # Flat fields for docxtpl top-level access
         "section_number": section.section_number,
@@ -49,54 +46,14 @@ def section_context(section, questions) -> dict:
         "section_description": section.description,
         "subject_name": section.subject.name,
         "subject_code": section.subject.code,
-        "approved_by": section.approved_by.get_full_name() if section.approved_by else "",
-        "approved_at": (
-            timezone.localtime(section.approved_at).strftime("%d-%m-%Y")
-            if section.approved_at else ""
-        ),
+        "created_by": created_by_name,
         "questions": q_list,
         "generated_at": timezone.localtime(timezone.now()).strftime("%d-%m-%Y %H:%M"),
     }
 
 
-# ---------------------------------------------------------------------------
-# PDF via xhtml2pdf  (no system dependencies)
-# ---------------------------------------------------------------------------
-def _ensure_pdf_engine():
-    try:
-        import xhtml2pdf  # noqa: F401
-        return
-    except ImportError:
-        pass
-    import sys
-    from pathlib import Path
-    for p in [
-        Path.home() / "AppData" / "Local" / "Programs" / "Python" / "Python312" / "Lib" / "site-packages",
-        Path.home() / "AppData" / "Local" / "Programs" / "Python" / "Python311" / "Lib" / "site-packages",
-        Path.home() / "AppData" / "Local" / "Programs" / "Python" / "Python313" / "Lib" / "site-packages",
-        Path.home() / "AppData" / "Local" / "Programs" / "Python" / "Python314" / "Lib" / "site-packages",
-    ]:
-        if p.exists() and str(p) not in sys.path:
-            sys.path.append(str(p))
-            try:
-                import xhtml2pdf  # noqa: F401
-                return
-            except ImportError:
-                continue
-
-
 def build_section_pdf(section, questions) -> bytes:
-    _ensure_pdf_engine()
-    from xhtml2pdf import pisa  # noqa: PLC0415
-
-    ctx = section_context(section, questions)
-    html = render_to_string("labs/section_questions.html", ctx)
-    buf = io.BytesIO()
-    # pisa requires bytes input when html5lib is the parser
-    result = pisa.CreatePDF(html.encode("utf-8"), dest=buf)
-    if result.err:
-        raise RuntimeError(f"xhtml2pdf error: {result.err}")
-    return buf.getvalue()
+    return render_pdf_bytes("labs/section_questions.html", section_context(section, questions))
 
 
 # ---------------------------------------------------------------------------
@@ -109,20 +66,10 @@ def build_section_docx(section, questions) -> bytes:
     template = cs.section_template or cs.record_template
     if template:
         try:
-            return _build_section_docx_from_template(ctx, template.path)
+            return render_docxtpl_bytes(template.path, ctx)
         except Exception:
             pass  # Fall through to programmatic on any template error
     return _build_section_docx_programmatic(ctx)
-
-
-def _build_section_docx_from_template(ctx, template_path: str) -> bytes:
-    from docxtpl import DocxTemplate  # noqa: PLC0415
-
-    tpl = DocxTemplate(template_path)
-    tpl.render(ctx)
-    buf = io.BytesIO()
-    tpl.save(buf)
-    return buf.getvalue()
 
 
 def _build_section_docx_programmatic(ctx) -> bytes:
@@ -173,12 +120,11 @@ def _build_section_docx_programmatic(ctx) -> bytes:
     doc.add_paragraph()
 
     # Questions table
-    table = doc.add_table(rows=1, cols=3)
+    table = doc.add_table(rows=1, cols=2)
     table.style = "Table Grid"
     hdr = table.rows[0].cells
     hdr[0].text = "Q.No"
     hdr[1].text = "Question"
-    hdr[2].text = "Marks"
     for cell in hdr:
         for para in cell.paragraphs:
             for run in para.runs:
@@ -188,14 +134,12 @@ def _build_section_docx_programmatic(ctx) -> bytes:
         row = table.add_row().cells
         row[0].text = str(q["question_no"])
         row[1].text = q["text"]
-        row[2].text = str(q["marks"]) if q["marks"] else ""
 
     doc.add_paragraph()
 
     footer_p = doc.add_paragraph()
     footer_p.add_run(
-        f"Approved by: {sec.get('approved_by', '')}    "
-        f"Date: {sec.get('approved_at', '')}    "
+        f"Created by: {sec.get('created_by', '')}    "
         f"Generated: {ctx['generated_at']}"
     ).italic = True
 

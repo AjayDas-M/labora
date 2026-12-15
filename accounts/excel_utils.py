@@ -157,8 +157,8 @@ def parse_spreadsheet(file_obj) -> list[list[str]]:
     raise SpreadsheetError("Unsupported file format. Please upload a .xlsx or .csv file.")
 
 
-def build_student_import_template_xlsx(classroom=None) -> bytes:
-    """Generate the student bulk import .xlsx template matching the demo workflow."""
+def build_student_import_template_xlsx(classroom=None, subject=None) -> bytes:
+    """Generate the student bulk import .xlsx template."""
     import xlsxwriter
 
     buf = io.BytesIO()
@@ -182,17 +182,42 @@ def build_student_import_template_xlsx(classroom=None) -> bytes:
         ["Student Email", "Yes", "Unique email address (also used for sign-in)"],
         ["Username", "No", "Optional. Defaults to Student Email or Register Number"],
         ["Register Number", "Yes", "Unique roll / register number per student"],
-        ["Programme / Classroom", "No", "Automatically inherited from the selected classroom"],
+        ["Programme / Subject", "No", "Automatically inherited from the selected subject or batch"],
     ]
-    if classroom is not None:
+    target = subject or classroom
+    if target is not None:
+        dept_code = target.department.code if getattr(target, "department", None) else ""
         inst_rows.extend([
             ["", "", ""],
-            ["Classroom", "Join Code", "Programme"],
-            [classroom.name, classroom.join_code, classroom.programme_code or (classroom.programme.code if classroom.programme else "")],
+            ["Subject", "Code", "Department"],
+            [target.name, target.code, dept_code],
         ])
     for r_idx, row in enumerate(inst_rows):
         for c_idx, val in enumerate(row):
             ws2.write(r_idx, c_idx, val, hdr_fmt if r_idx in (0, 7) else cell_fmt)
+
+    wb.close()
+    return buf.getvalue()
+
+
+def build_admin_import_template_xlsx(kind: str = "student") -> bytes:
+    """Generate an Admin bulk import .xlsx template for students or faculty."""
+    import xlsxwriter
+
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    hdr_fmt = wb.add_format({"bold": True, "bg_color": "#002C49", "font_color": "#FFFFFF", "border": 1})
+
+    if kind == "faculty":
+        ws = wb.add_worksheet("Faculty")
+        headers = ["Faculty Name", "Email", "Designation"]
+    else:
+        ws = wb.add_worksheet("Students")
+        headers = ["Student Name", "Roll Number", "Email", "Academic Batch"]
+
+    for col, h in enumerate(headers):
+        ws.write(0, col, h, hdr_fmt)
+        ws.set_column(col, col, 24)
 
     wb.close()
     return buf.getvalue()

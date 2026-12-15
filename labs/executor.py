@@ -186,7 +186,7 @@ def compare_output(actual: str, expected: str, mode: str = "trim") -> bool:
 
 def evaluate_test_cases(practical, code: str, include_hidden: bool = False, redact_hidden: bool = True):
     """Run practical test cases against `code` using Judge0/local execution engine."""
-    qs = practical.test_cases.order_by("order", "id")
+    qs = practical.test_cases.filter(is_active=True).order_by("test_case_no", "id")
     if not include_hidden:
         qs = qs.filter(is_hidden=False)
     tcs = list(qs)
@@ -197,9 +197,11 @@ def evaluate_test_cases(practical, code: str, include_hidden: bool = False, reda
     passed = 0
     last_accepted_res = None
     last_accepted_stdin = ""
+    timeout_val = getattr(practical, "time_limit", None) or settings.EXECUTION_TIMEOUT_SECONDS
+    cmp_mode = getattr(practical, "comparison_mode", "trim")
     for tc in tcs:
-        res = run_code(practical.language, code, tc.input_data or "", time_limit=practical.time_limit)
-        ok = res.status == "Accepted" and compare_output(res.stdout, tc.expected_output, practical.comparison_mode)
+        res = run_code(practical.language, code, tc.input_data or "", time_limit=timeout_val)
+        ok = res.status == "Accepted" and compare_output(res.stdout, tc.expected_output, cmp_mode)
         if ok:
             passed += 1
         if res.status == "Accepted" and last_accepted_res is None:
@@ -207,10 +209,13 @@ def evaluate_test_cases(practical, code: str, include_hidden: bool = False, reda
             last_accepted_stdin = tc.input_data or ""
         entry = {
             "id": tc.id,
-            "order": tc.order,
+            "test_case_no": tc.test_case_no,
+            "order": tc.test_case_no,
             "is_hidden": tc.is_hidden,
             "passed": ok,
             "status": res.status if res.status != "Accepted" or ok else "Wrong Answer",
+            "_raw": res,
+            "_stdin": tc.input_data or "",
         }
         if not tc.is_hidden or not redact_hidden:
             entry["input"] = tc.input_data

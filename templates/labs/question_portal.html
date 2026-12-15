@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -611,22 +612,11 @@
 <!-- ============================================================ TOAST -->
 <div id="toast-container"></div>
 
+<script src="{% static 'labs/api.js' %}"></script>
 <script>
 // ================================================================
 // STATE
 // ================================================================
-function getStoredToken() {
-  try {
-    const raw = sessionStorage.getItem('labora.tokens');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.access) return parsed.access;
-    }
-  } catch (e) {}
-  return localStorage.getItem('labora_access') || '';
-}
-
-let token = getStoredToken();
 let currentUser = null;
 let subjects = [];
 let rejectTarget = null; // {type:'section'|'question', id}
@@ -637,16 +627,11 @@ let rejectTarget = null; // {type:'section'|'question', id}
 const API = '/api';
 
 async function apiFetch(path, opts = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = 'Bearer ' + token;
-  const res = await fetch(API + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = data.detail || (typeof data === 'object' ? JSON.stringify(data) : 'Request failed');
-    throw new Error(msg);
+  const reqOpts = { method: opts.method || 'GET', skipAuth: !!opts.skipAuth };
+  if (opts.body !== undefined) {
+    reqOpts.body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body;
   }
-  return data;
+  return LaboraAPI.request(API + path, reqOpts);
 }
 
 // ================================================================
@@ -660,19 +645,15 @@ async function doLogin(e) {
   btn.disabled = true;
   document.getElementById('login-btn-text').innerHTML = '<span class="loader"></span>';
   try {
-    const data = await apiFetch('/auth/login/', {
+    const data = await LaboraAPI.request('/api/auth/login/', {
       method: 'POST',
-      body: JSON.stringify({
+      skipAuth: true,
+      body: {
         username: document.getElementById('login-username').value,
         password: document.getElementById('login-password').value,
-      }),
+      },
     });
-    token = data.access;
-    localStorage.setItem('labora_access', token);
-    localStorage.setItem('labora_refresh', data.refresh);
-    try {
-      sessionStorage.setItem('labora.tokens', JSON.stringify({ access: data.access, refresh: data.refresh, user: data.user }));
-    } catch (e) {}
+    LaboraAPI.setSession(data, false);
     currentUser = data.user;
     showApp();
   } catch (err) {
@@ -685,24 +666,20 @@ async function doLogin(e) {
 }
 
 async function tryAutoLogin() {
-  if (!token) return false;
+  if (!LaboraAPI.getToken()) return false;
   try {
-    currentUser = await apiFetch('/auth/me/');
+    currentUser = await LaboraAPI.get('/api/auth/me/');
     return true;
   } catch {
-    token = '';
-    localStorage.removeItem('labora_access');
+    LaboraAPI.clearSession();
     return false;
   }
 }
 
 function logout() {
-  token = '';
+  LaboraAPI.clearSession();
   currentUser = null;
   subjects = [];
-  localStorage.removeItem('labora_access');
-  localStorage.removeItem('labora_refresh');
-  try { sessionStorage.removeItem('labora.tokens'); } catch (e) {}
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('navbar-info').style.display = 'none';
@@ -1171,23 +1148,8 @@ async function saveEditQuestion() {
 async function downloadSection(id, type) {
   showToast(`Preparing ${type.toUpperCase()} download…`, 'info');
   try {
-    const headers = { 'Authorization': 'Bearer ' + token };
-    const res = await fetch(`/api/question-sections/${id}/download/?type=${type}`, { headers });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.detail || 'Download failed');
-    }
-    const blob = await res.blob();
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    const disp = res.headers.get('Content-Disposition') || '';
-    const match= disp.match(/filename="(.+)"/);
-    a.download = match ? match[1] : `section_${id}.${type}`;
-    a.href = url;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const fileObj = await LaboraAPI.download(`/api/question-sections/${id}/download/?type=${type}`, `section_${id}.${type}`);
+    LaboraAPI.triggerSave(fileObj);
     showToast('Download started!', 'success');
   } catch (err) { showToast('Download error: ' + err.message, 'error'); }
 }
@@ -1195,12 +1157,7 @@ async function downloadSection(id, type) {
 // ================================================================
 // UTILITIES
 // ================================================================
-function esc(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
+var esc = LaboraAPI.esc;
 
 function showToast(msg, type = 'info', duration = 4000) {
   const container = document.getElementById('toast-container');

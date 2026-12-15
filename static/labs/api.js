@@ -221,6 +221,16 @@
     return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
+  var toastTimer = null;
+  function toast(msg, elOrId, ms) {
+    var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : (elOrId || document.getElementById('toast'));
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, ms || 2800);
+  }
+
   w.LaboraAPI = {
     getToken: function () { return getToken(TK_ACCESS); },
     setSession: setSession,
@@ -240,5 +250,6 @@
     esc: esc,
     initials: initials,
     fmtDate: fmtDate,
+    toast: toast,
   };
 })(window);

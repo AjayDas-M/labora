@@ -1,4 +1,4 @@
-# LABORA – Smart Programming Lab Record Management
+# LABORA 
 
 LABORA is a role-based programming laboratory management and automated lab record generation platform built with **Django**, **Django REST Framework**, **JWT authentication**, and integrated web portals for **Admin**, **Faculty**, and **Student** users.
 
