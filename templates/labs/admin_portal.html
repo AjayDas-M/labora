@@ -102,6 +102,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
 .fr{display:grid;gap:12px}.fr label{display:grid;gap:5px;font-weight:600;font-size:13.5px}
 .fr input,.fr select,.fr textarea{height:42px;border:1px solid var(--line);border-radius:10px;background:var(--s2);padding:0 12px;font-weight:400;font-size:14.5px;width:100%}.fr textarea{height:84px;padding:10px 12px}
 .fr input:focus,.fr select:focus,.fr textarea:focus{outline:0;border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,44,73,.14)}
+.dr.wide{width:min(900px,100%)}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ferr{color:#8A1C1C;font-weight:600;font-size:12.5px;min-height:0;display:block}
+.ferr:empty{display:none}
+.fr .invalid{border-color:#8A1C1C;background:#FFF7F7}
 .err{color:#8A1C1C;font-weight:600;font-size:13.5px;margin:0}.err:empty{display:none}
 .lab{display:block;font-weight:600;font-size:13.5px;margin-bottom:6px}
 .upl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer}
@@ -121,6 +126,42 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
 .tp{display:grid;gap:14px;max-width:820px}.tp .ovh{margin:0}.tp .fa{margin:0}.shared{margin:0;font-size:14px;line-height:1.5}
 .fl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--s2);border:1px solid #E1E7ED;border-radius:14px;padding:14px 16px}.fl>div{flex:1;min-width:180px}.fl b{display:block;word-break:break-all}.fl small{color:var(--mute);font-size:12.5px}
 .fi{width:40px;height:40px;border-radius:12px;background:var(--slate);color:var(--navy);display:grid;place-items:center;flex:none}.fi .i{width:20px;height:20px}
+.btn.danger{background:#FFF5F5;border-color:#E5BABA;color:#8A1C1C}.btn.danger:hover:not(:disabled){background:#FDE8E8;border-color:#D49494}
+.tpl-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tpl-hdr h2{font:800 18px/1.2 var(--disp);letter-spacing:-.01em}
+.tpl-list{display:grid;gap:12px}
+.tpl-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--s2);border:1px solid #E1E7ED;border-radius:14px;padding:15px 18px}
+.tpl-info{flex:1;min-width:240px}
+.tpl-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tpl-title b{font-size:15px}
+.tpl-desc{margin:4px 0 0;font-size:13.5px;color:var(--soft)}
+.tpl-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.mb.docwide{width:min(880px,96vw);max-width:880px}
+.doc-pv,.doc-paper{background:#fff;border:1px solid #D6DEE4;border-radius:12px;padding:24px 30px;max-height:58vh;overflow:auto;font:400 14px/1.65 var(--body);color:#0F273B;box-shadow:0 2px 10px -4px rgba(0,44,73,.08)}
+.doc-paper h1,.rte-body h1{margin:0 0 10px;font:800 20px/1.25 var(--disp);color:var(--navy)}
+.doc-paper h2,.rte-body h2{margin:14px 0 8px;font:800 16px/1.3 var(--disp);color:var(--navy2)}
+.doc-paper h3,.rte-body h3{margin:12px 0 6px;font:700 14.5px/1.35 var(--body);color:var(--navy2)}
+.doc-paper p,.rte-body p{margin:0 0 8px;word-break:break-word}
+.doc-paper ul,.doc-paper ol,.rte-body ul,.rte-body ol{margin:4px 0 10px 22px;padding:0}
+.doc-paper li,.rte-body li{margin:2px 0}
+.doc-paper table,.rte-body table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+.doc-paper td,.doc-paper th,.rte-body td,.rte-body th{border:1px solid #CBD5E1;padding:7px 9px;text-align:left;vertical-align:top;min-width:48px}
+.doc-paper th,.rte-body th{background:var(--s2);font-weight:700}
+.rte-wrap{border:1.5px solid #CBD5E1;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.rte-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 10px;background:#F1F5F9;border-bottom:1px solid #D6DEE4}
+.rte-btn{height:30px;min-width:30px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--navy);font:700 12.5px/1 var(--body);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.rte-btn:hover{background:#E2E8F0}
+.rte-btn.on{background:var(--navy);color:#fff}
+.rte-sep{width:1px;height:18px;background:#CBD5E1;margin:0 3px}
+.rte-body{min-height:320px;max-height:54vh;overflow:auto;padding:24px 30px;outline:none;font:400 14px/1.65 var(--body);color:#0F273B;background:#fff}
+.rte-body:focus{box-shadow:inset 0 0 0 2px rgba(0,44,73,.08)}
+.tpl-edit-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tpl-edit-bar label{font-size:12.5px;font-weight:700;color:var(--mute);margin:0}
+.tpl-name-in{max-width:280px;height:36px;padding:0 11px;font-size:13.5px}
+.tpl-meta-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--s2);border:1px solid #E1E7ED;border-radius:11px;font-size:13px;color:var(--soft)}
+.ph-tag{display:inline-block;padding:0 5px;border-radius:5px;background:#E6ECF1;color:var(--navy);font:600 12.5px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.cbox{padding:12px 14px;border:1.5px solid #E5BABA;background:#FFF7F7;border-radius:12px;display:grid;gap:8px}
+.cbox p{margin:0;font-size:13.5px;color:#8A1C1C;font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1500;background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;font-size:13.5px;box-shadow:0 16px 28px -12px rgba(0,44,73,.5)}
 @media(max-width:1100px){.kpis.five{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.dg{grid-template-columns:1fr}}
 @media(max-width:760px){
@@ -137,14 +178,14 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
  .acts{flex-wrap:wrap}
  .oc th.n,.oc td.n{text-align:left}
 }
-@media(max-width:560px){.kpis.five{grid-template-columns:1fr 1fr}.kpis.five>.kc:last-child{grid-column:1/-1}.kc .kn{font-size:28px}.user b,.user .btn span{display:none}.user .btn{width:40px;padding:0}h1.t{font-size:24px}dl{grid-template-columns:1fr;gap:2px 0}dt{margin-top:8px}.in{max-width:none;width:100%}}
+@media(max-width:560px){.kpis.five{grid-template-columns:1fr 1fr}.kpis.five>.kc:last-child{grid-column:1/-1}.kc .kn{font-size:28px}.user b,.user .btn span{display:none}.user .btn{width:40px;padding:0}h1.t{font-size:24px}dl{grid-template-columns:1fr;gap:2px 0}dt{margin-top:8px}.in{max-width:none;width:100%}.fr2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast" class="toast" hidden></div>
 
-<script src="{% static 'labs/api.js' %}"></script>
+<script src="{% static 'labs/api.js' %}?v=2"></script>
 <script>
 (function(){
   var LOGO = "{% static 'labs/logo.png' %}";
@@ -165,10 +206,12 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
   var S = {
     page: 'dash', pv: 'fac', sv: 'b',
     modal: null, imp: null, impDone: null,
-    f: { q: '', prog: '', year: '', sem: '' }, pg: 1,
-    df: { year: '', batch: '', sem: '' },
-    detail: null, detailData: null, detailLoading: false,
-    anim: false, loading: true
+    f: { q: '', prog: '', year: '', sem: '', status: '' }, pg: 1,
+    df: { dept: '', batch: '', sem: '' }, ovLoading: false,
+    detail: null, detailData: null, detailLoading: false, detailError: '',
+    confirmDelete: null,
+    roster: null,
+    anim: false, loading: true, loadError: ''
   };
 
   var IC = {
@@ -191,22 +234,30 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
 
   function overviewUrl() {
     var qs = [];
-    if(S.df.year) qs.push('academic_year=' + encodeURIComponent(S.df.year));
+    if(S.df.dept) qs.push('department=' + encodeURIComponent(S.df.dept));
     if(S.df.batch) qs.push('batch=' + encodeURIComponent(S.df.batch));
     if(S.df.sem) qs.push('semester=' + encodeURIComponent(S.df.sem));
     return '/api/admin/overview/' + (qs.length ? '?' + qs.join('&') : '');
   }
   function loadOverview() {
+    S.ovLoading = true;
+    render();
     return LaboraAPI.get(overviewUrl()).then(function(ov){
+      S.ovLoading = false;
       DB.overview = ov;
       render();
-    }).catch(function(err){ toast(err.message); });
+    }).catch(function(err){
+      S.ovLoading = false;
+      toast(err.message);
+      render();
+    });
   }
   function loadAll() {
+    S.loadError = '';
     return Promise.all([
       LaboraAPI.get(overviewUrl()),
       LaboraAPI.get('/api/departments/'),
-      LaboraAPI.get('/api/batches/'),
+      LaboraAPI.admin ? LaboraAPI.admin.listBatches() : LaboraAPI.get('/api/admin/batches/'),
       LaboraAPI.get('/api/subjects/'),
       LaboraAPI.get('/api/users/?role=teacher'),
       LaboraAPI.get('/api/users/?role=student'),
@@ -220,6 +271,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       DB.students = res[5] || [];
       DB.settings = res[6] || null;
       S.loading = false;
+      S.loadError = '';
+      render();
+    }).catch(function(err){
+      S.loading = false;
+      S.loadError = (err && err.message) || 'Failed to load admin data.';
       render();
     });
   }
@@ -235,12 +291,22 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     n = Math.floor(d/30); return n + (n===1?' month':' months') + ' ago';
   }
   function onb(o){ return '<span class="st '+(o.is_active?'ok':'na')+'">'+(o.is_active?'Active':'Inactive')+'</span>'; }
+  function accSt(o){
+    var m = {
+      active: ['ok', 'Active'],
+      pending_activation: ['part', 'Pending activation'],
+      invitation_expired: ['warn', 'Invitation expired'],
+      disabled: ['na', 'Disabled']
+    }[o.status];
+    if(m) return '<span class="st '+m[0]+'">'+m[1]+'</span>';
+    return onb(o);
+  }
   function stb(k){
     var m = { approved:['ok','Approved'], submitted:['part','Pending review'], correction:['warn','Changes requested'], in_progress:['na','In progress'], not_started:['na','Not started'] }[k] || ['na', k];
     return '<span class="st '+m[0]+'">'+m[1]+'</span>';
   }
   function match(txt, q){ return !q || String(txt).toLowerCase().indexOf(q.trim().toLowerCase()) > -1; }
-  function resetF(){ S.f = {q:'', prog:'', year:'', sem:''}; S.pg = 1; }
+  function resetF(){ S.f = {q:'', prog:'', year:'', sem:'', status:''}; S.pg = 1; }
 
   var NAV = [['dash','Overview'], ['struct','Academic Structure'], ['users','Users']];
   function hdr(){
@@ -300,11 +366,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(!DB.overview) return '<h1 class="t">Dashboard</h1><div class="card"><div class="mini">Loading institution overview…</div></div>';
     var k = DB.overview.kpis;
     var K = [
-      ['Total Academic Years', k.total_academic_years, k.total_batches+' batches · '+(k.programmes.join(' and ') || 'Programmes'), 'cal'],
-      ['Total Students', k.total_students, k.active_students+' active', 'cap'],
-      ['Total Faculty', k.total_faculty, k.active_faculty+' active', 'user'],
-      ['Subjects', k.total_subjects, k.total_departments+' programmes · '+k.subjects_without_faculty+' unassigned', 'board'],
-      ['Total Practicals', k.total_practicals, k.published_practicals+' published · '+k.total_submissions+' submissions', 'layers']
+      ['Academic Batches', k.total_batches, k.total_departments+' programmes'+(k.total_academic_years?' · '+k.total_academic_years+' cohorts':''), 'cal'],
+      ['Students', k.total_students, k.active_students+' active · '+k.pending_students+' pending', 'cap'],
+      ['Faculty', k.total_faculty, k.active_faculty+' active · '+k.pending_faculty+' pending', 'user'],
+      ['Subjects', k.total_subjects, k.subjects_without_faculty+' without faculty', 'board'],
+      ['Practicals', k.total_practicals, k.published_practicals+' published · '+k.approved_submissions+' approved', 'layers']
     ];
     var cards = K.map(function(x){
       return '<div class="kc" role="group" aria-label="'+x[0]+': '+x[1]+'">'+deco()+'<span class="kt">'+ic(x[3])+'</span><div><div class="kl">'+x[0]+'</div><div class="kn">'+x[1]+'</div><div class="ks">'+x[2]+'</div></div></div>';
@@ -312,7 +378,7 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     var rows = (DB.overview.overview_rows || []).map(function(r){
       return '<tr><td class="first" data-l=""><b>'+esc(r.name)+'</b><span class="sub">'+esc(r.code)+'</span></td>'+
         '<td data-l="Faculty">'+(r.faculty_names.length?esc(r.faculty_names.join(', ')):'<span class="none">Unassigned</span>')+'</td>'+
-        '<td data-l="Academic year">'+esc(r.academic_label || '—')+'</td>'+
+        '<td data-l="Programme · Year">'+esc(r.academic_label || '—')+'</td>'+
         '<td class="n" data-l="Students">'+r.student_count+'</td>'+
         '<td class="n" data-l="Practicals">'+r.practical_count+'</td></tr>';
     }).join('');
@@ -320,86 +386,148 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       return '<li><span class="d">'+ic(a.icon)+'</span><div><p><b>'+esc(a.who)+'</b>'+esc(a.text)+'</p><small>'+esc(a.role)+' · '+ago(a.at)+'</small></div></li>';
     }).join('');
     var dfBar = '<div class="tools" style="margin-bottom:18px">'+
-      dsel('year','All academic years',yearOpts(),S.df.year)+
+      dsel('dept','All programmes',progOpts(),S.df.dept)+
       dsel('batch','All batches',batchOpts(),S.df.batch)+
       dsel('sem','All semesters',semOpts(),S.df.sem)+
-      ((S.df.year||S.df.batch||S.df.sem)?'<button class="btn sec sm" data-a="cleardf">Clear filters</button>':'')+
+      ((S.df.dept||S.df.batch||S.df.sem)?'<button class="btn sec sm" data-a="cleardf">Clear filters</button>':'')+
+      (S.ovLoading?'<span class="none" style="align-self:center;font-size:13px">Updating…</span>':'')+
       '</div>';
     return '<h1 class="t">Dashboard</h1>'+dfBar+'<div class="kpis five">'+cards+'</div>'+
       '<div class="dg"><section class="card oc" aria-labelledby="ocT"><div class="ovh"><h2 id="ocT">Subject Overview</h2><span>Live institution records</span></div>'+
-      (rows?'<div class="tw"><table><thead><tr><th>Subject</th><th>Faculty</th><th>Programme · Year</th><th class="n">Students</th><th class="n">Practicals</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="mini">No subjects yet.</div>')+'</section>'+
-      '<section class="card" aria-labelledby="raT"><div class="ovh"><h2 id="raT">Recent Platform Activity</h2></div>'+(tl?'<ul class="tl">'+tl+'</ul>':'<div class="mini">No activity yet.</div>')+'</section></div>';
+      (rows?'<div class="tw"><table><thead><tr><th>Subject</th><th>Faculty</th><th>Programme · Year</th><th class="n">Students</th><th class="n">Practicals</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="mini">No subjects match the selected filters.</div>')+'</section>'+
+      '<section class="card" aria-labelledby="raT"><div class="ovh"><h2 id="raT">Recent Activity</h2></div>'+(tl?'<ul class="tl">'+tl+'</ul>':'<div class="mini">No activity yet.</div>')+'</section></div>';
   }
 
   /* ---- Academic Structure ---- */
   function structRes(){
     var f = S.f, t = S.sv;
     var ed = function(ty, id){ return '<button class="btn sm sec" data-a="edit" data-t="'+ty+'" data-id="'+id+'">Edit</button>'; };
+    if(t === 'p'){
+      var ps = DB.depts.filter(function(d){ return match(d.code+' '+d.name, f.q); });
+      return table(['Code','Programme Name','Batches','Subjects',''], ps.map(function(d){
+        return '<tr><td class="first" data-l=""><b>'+esc(d.code)+'</b></td>'+
+          '<td data-l="Programme Name">'+esc(d.name)+'</td>'+
+          '<td data-l="Batches">'+(d.batch_count||0)+'</td>'+
+          '<td data-l="Subjects">'+(d.subject_count||0)+'</td>'+
+          '<td class="act"><div class="acts">'+ed('prog', d.id)+'<button class="btn sm danger" data-a="view" data-t="prog" data-id="'+d.id+'">Delete</button></div></td></tr>';
+      }), emptyBox('No programmes found','Add a programme (e.g. MCA, MSc) to begin organising batches and subjects.'));
+    }
     if(t === 'b'){
       var bs = DB.batches.filter(function(b){
         return (!f.prog || String(b.department)===String(f.prog)) &&
                (!f.year || b.name===f.year) &&
-               (!f.sem || String(b.semester)===String(f.sem));
+               (!f.sem || String(b.semester)===String(f.sem)) &&
+               match(b.name+' '+b.department_code+' '+b.department_name, f.q);
       });
-      return table(['Programme','Academic year','Subjects','Students',''], bs.map(function(b){
-        var subs = DB.subjects.filter(function(s){ return String(s.department)===String(b.department) && s.academic_year===b.name; });
+      return table(['Programme','Batch / Cohort','Semester','Subjects','Students',''], bs.map(function(b){
+        var subsCount = b.subject_count != null ? b.subject_count : DB.subjects.filter(function(s){ return String(s.department)===String(b.department) && s.academic_year===b.name; }).length;
+        var yearsLbl = (b.start_year && b.end_year) ? (b.start_year+'–'+b.end_year) : (b.start_year || b.end_year || '');
         return '<tr><td class="first" data-l=""><b>'+esc(b.department_code)+'</b><span class="sub">'+esc(b.department_name)+'</span></td>'+
-          '<td data-l="Academic year">'+esc(b.name)+' (Semester '+b.semester+')</td>'+
-          '<td data-l="Subjects">'+subs.length+'</td>'+
-          '<td data-l="Students">'+b.student_count+'</td>'+
-          '<td class="act"><div class="acts"><button class="btn sm" data-a="view" data-t="yr" data-id="'+b.id+'">View details</button>'+ed('batch', b.id)+'</div></td></tr>';
+          '<td data-l="Batch / Cohort"><b>'+esc(b.name)+'</b>'+(yearsLbl?'<span class="sub">'+esc(yearsLbl)+'</span>':'')+'</td>'+
+          '<td data-l="Semester"><span class="badge">Semester '+b.semester+'</span></td>'+
+          '<td data-l="Subjects">'+subsCount+'</td>'+
+          '<td data-l="Students"><b>'+b.student_count+'</b></td>'+
+          '<td class="act"><div class="acts"><button class="btn sm" data-a="manage-students" data-id="'+b.id+'">Manage Students</button><button class="btn sm sec" data-a="view" data-t="yr" data-id="'+b.id+'">Details</button>'+ed('batch', b.id)+'</div></td></tr>';
       }), emptyBox('No academic batches found','Try a different programme, academic year, or semester, or add a batch.'));
     }
     if(t === 's'){
       var ss = DB.subjects.filter(function(s){
         return (!f.prog || String(s.department)===String(f.prog)) &&
                (!f.year || s.academic_year===f.year) &&
-               (!f.sem || String(s.semester)===String(f.sem));
+               (!f.sem || String(s.semester)===String(f.sem)) &&
+               match(s.code+' '+s.name+' '+s.department_code, f.q);
       });
-      return table(['Subject','Programme · Year','Sem','Faculty allocation','Allocated',''], ss.map(function(s){
+      return table(['Subject','Programme · Year','Sem','Faculty Allocation','Students',''], ss.map(function(s){
         var assignedIds = s.teachers || [];
         var avail = DB.faculty.filter(function(x){ return x.is_active && assignedIds.indexOf(x.id) < 0; }).map(function(x){ return [x.id, x.full_name]; });
         var chips = assignedIds.length ? assignedIds.map(function(tid, idx){
           var fn = (s.teacher_names && s.teacher_names[idx]) || (by(DB.faculty, tid)||{}).full_name || 'Faculty';
           return '<span class="chip">'+esc(fn)+'<button type="button" data-a="rmf" data-id="'+s.id+'" data-f="'+tid+'" aria-label="Remove '+esc(fn)+'">×</button></span>';
         }).join('') : '<span class="none">Unassigned</span>';
-        return '<tr><td class="first" data-l=""><b>'+esc(s.code)+' · '+esc(s.name)+'</b></td>'+
+        return '<tr><td class="first" data-l=""><b>'+esc(s.code)+'</b><span class="sub">'+esc(s.name)+'</span></td>'+
           '<td data-l="Programme · Year">'+esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+'</td>'+
           '<td data-l="Semester">Semester '+s.semester+'</td>'+
-          '<td data-l="Faculty allocation"><div class="fa">'+chips+'</div>'+
-          '<select class="in" data-asg="'+s.id+'" aria-label="Allocate faculty to '+esc(s.code)+'">'+opt(avail,'','Add faculty…')+(assignedIds.length?'<option value="__none">Unassigned (remove all)</option>':'')+'</select></td>'+
-          '<td data-l="Allocated"><span class="st '+(assignedIds.length?'ok':'na')+'">'+(assignedIds.length?assignedIds.length+' faculty':'Unassigned')+'</span></td>'+
-          '<td class="act"><div class="acts">'+ed('sub', s.id)+'</div></td></tr>';
+          '<td data-l="Faculty Allocation"><div class="fa">'+chips+'</div>'+
+          '<select class="in" data-asg="'+s.id+'" aria-label="Allocate faculty to '+esc(s.code)+'">'+opt(avail,'','Add faculty…')+(assignedIds.length?'<option value="__none">Remove all faculty</option>':'')+'</select></td>'+
+          '<td data-l="Students"><b>'+(s.student_count||0)+'</b></td>'+
+          '<td class="act"><div class="acts"><button class="btn sm" data-a="view" data-t="sub" data-id="'+s.id+'">Enrollment</button>'+ed('sub', s.id)+'</div></td></tr>';
       }), emptyBox('No subjects found','Try a different programme, academic year, or semester, or add a subject.'));
     }
     return tplPanel();
   }
 
-  function tplCard(kind, title, desc, up, fname, fsize){
-    return '<section class="tp" aria-label="'+esc(title)+'"><div class="ovh"><h2>'+esc(title)+'</h2><span class="st '+(up?'ok':'na')+'">'+(up?'Uploaded':'Not Uploaded')+'</span></div>'+
-      '<p class="shared">'+esc(desc)+'</p>'+
-      '<div class="fl">'+(up?'<span class="fi">'+ic('doc')+'</span><div><b>'+esc(fname)+'</b><small>'+Math.max(1,Math.round((fsize||0)/1024))+' KB</small></div>':'<span class="fi">'+ic('doc')+'</span><div><b class="none">No Word document uploaded</b><small>Accepted formats: .doc, .docx</small></div>')+
-      (up?'<button type="button" class="btn sec sm" data-a="dltpl" data-kind="'+kind+'">'+ic('dl')+'Download</button>':'')+
-      '<label class="upl"><input type="file" class="sr" data-tplup="'+kind+'" accept=".doc,.docx"><span class="btn'+(up?' sec':'')+'">'+ic('upload')+(up?'Replace Document':'Upload Word Document')+'</span></label></div>'+
-      '<p id="terr-'+kind+'" class="err" role="alert"></p></section>';
+  function fmtSize(bytes){
+    var b = Number(bytes || 0);
+    if(!b) return '—';
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+  function displayTplName(fileName){
+    if(!fileName) return 'Lab Record Template';
+    return String(fileName).replace(/\.(docx|doc)$/i, '') || 'Lab Record Template';
+  }
+  function getTemplates(){
+    var cs = DB.settings || {};
+    if(!cs.has_record_template) return [];
+    return [{
+      id: 'record',
+      kind: 'record',
+      name: displayTplName(cs.record_template_name),
+      fileName: cs.record_template_name || '',
+      fileSize: cs.record_template_size || 0,
+      hasServerFile: true,
+      status: 'active',
+      updatedAt: cs.record_template_updated_at || ''
+    }];
+  }
+  function findTemplate(id){
+    return getTemplates().filter(function(x){ return String(x.id) === String(id); })[0] || null;
+  }
+  function tplStatusBadge(tpl){
+    if(tpl && tpl.status === 'inactive') return '<span class="st na">Inactive</span>';
+    return '<span class="st ok">Uploaded</span>';
   }
   function tplPanel(){
-    var cs = DB.settings || {};
-    return '<div style="display:grid;gap:22px"><div class="row" style="justify-content:space-between;align-items:center"><p class="none" style="font-size:13.5px;margin:0">Upload official Jinja2 Word templates stored on College Settings, or download the starter samples with placeholders.</p>'+
-      '<div class="acts"><button type="button" class="btn sec sm" data-a="sampletpl" data-kind="record">'+ic('dl')+'Sample Record Template</button><button type="button" class="btn sec sm" data-a="sampletpl" data-kind="section">'+ic('dl')+'Sample Section Template</button></div></div>'+
-      tplCard('record', 'Lab Record Template', 'Used when students download approved practical lab records (.docx).', cs.has_record_template, cs.record_template_name, cs.record_template_size)+
-      tplCard('section', 'Section Questions Template', 'Used when exporting section-wise question banks (.docx).', cs.has_section_template, cs.section_template_name, cs.section_template_size)+
-      '</div>';
+    var list = getTemplates();
+    var cards = list.length ? '<div class="tpl-list">'+list.map(function(tpl){
+      var fileLbl = tpl.fileName ? esc(tpl.fileName) + (tpl.fileSize ? ' ('+fmtSize(tpl.fileSize)+')' : '') : '—';
+      var updLbl = tpl.updatedAt ? ('Updated ' + fmt(tpl.updatedAt)) : 'Uploaded to server';
+      return '<article class="tpl-card">'+
+        '<div class="tpl-info">'+
+          '<div class="tpl-title"><b>'+esc(tpl.name)+'</b>'+tplStatusBadge(tpl)+'</div>'+
+          '<div class="tpl-meta"><span>'+fileLbl+'</span><span>·</span><span>'+esc(updLbl)+'</span></div>'+
+        '</div>'+
+        '<div class="acts">'+
+          '<button type="button" class="btn sm sec" data-a="dltpl" data-kind="record">'+ic('dl')+'Download</button>'+
+          '<button type="button" class="btn sm sec" data-a="tpl-view" data-id="'+esc(tpl.id)+'">View</button>'+
+          '<button type="button" class="btn sm danger" data-a="tpl-del" data-id="'+esc(tpl.id)+'">Delete</button>'+
+        '</div>'+
+      '</article>';
+    }).join('')+'</div>' : '<div class="empty"><b>No templates uploaded yet</b><p>Click + Add Template to upload a .docx template.</p><button type="button" class="btn sm" data-a="tpl-add">'+ic('plus')+'Add Template</button></div>';
+    return '<div class="tpl-hdr"><h2>Templates</h2><div class="acts">'+
+      '<button type="button" class="btn sec sm" data-a="sampletpl" data-kind="record">'+ic('dl')+'Sample Record Template</button>'+
+      '<button type="button" class="btn sm" data-a="tpl-add">'+ic('plus')+'Add Template</button>'+
+      '</div></div>'+cards;
   }
   function struct(){
-    var t=S.sv, tabs=[['b','Batches',DB.batches.length],['s','Subjects',DB.subjects.length],['t','Record template',null]];
-    var ad={b:['batch','Add batch'],s:['sub','Add subject']}[t];
+    var t=S.sv, tabs=[['b','Batches',DB.batches.length],['s','Subjects',DB.subjects.length],['p','Programmes',DB.depts.length],['t','Templates',null]];
+    var ad={b:['batch','Add batch'],s:['sub','Add subject'],p:['prog','Add programme']}[t];
+    var filters = '';
+    if(t === 'p'){
+      filters = '<div class="tools"><label class="srch"><span class="sr">Search programmes</span>'+ic('search')+'<input data-q="1" type="search" placeholder="Search programmes by code or name…" value="'+esc(S.f.q)+'"></label><button class="btn" data-a="new" data-t="prog">'+ic('plus')+'Add programme</button></div>';
+    } else if(t !== 't'){
+      filters = '<div class="tools"><label class="srch"><span class="sr">Search</span>'+ic('search')+'<input data-q="1" type="search" placeholder="'+(t==='b'?'Search batches…':'Search subjects by code or name…')+'" value="'+esc(S.f.q)+'"></label>'+
+        sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+sel('sem','All semesters',semOpts(),S.f.sem)+
+        (ad?'<button class="btn" data-a="new" data-t="'+ad[0]+'">'+ic('plus')+ad[1]+'</button>':'')+'</div>';
+    }
     return '<h1 class="t">Academic Structure</h1><div class="seg" role="tablist">'+tabs.map(function(x){
       return '<button role="tab" data-a="sv" data-v="'+x[0]+'" aria-selected="'+(t===x[0])+'">'+x[1]+(x[2]==null?'':'<span class="cnt">'+x[2]+'</span>')+'</button>';
-    }).join('')+'</div><div class="card">'+(t==='t'?'':'<div class="tools">'+sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+sel('sem','All semesters',semOpts(),S.f.sem)+'<span style="flex:1"></span><button class="btn sec" data-a="new" data-t="prog">'+ic('plus')+'Add programme</button>'+(ad?'<button class="btn" data-a="new" data-t="'+ad[0]+'">'+ic('plus')+ad[1]+'</button>':'')+'</div>')+'<div id="res">'+structRes()+'</div></div>';
+    }).join('')+'</div><div class="card">'+filters+'<div id="res">'+structRes()+'</div></div>';
   }
 
   /* ---- Users ---- */
+  function statusOpts(){
+    return [['active','Active'],['pending_activation','Pending activation'],['invitation_expired','Invitation expired'],['disabled','Disabled']];
+  }
   function usersRes(){
     var f=S.f, fac=S.pv==='fac';
     var act=function(t, x){
@@ -410,11 +538,16 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
         var subs = DB.subjects.filter(function(s){ return (s.teachers||[]).indexOf(x.id)>-1; });
         if(f.prog && !subs.some(function(s){return String(s.department)===String(f.prog)}) && String(x.department)!==String(f.prog)) return false;
         if(f.year && !subs.some(function(s){return s.academic_year===f.year})) return false;
-        return match(x.full_name+' '+x.email+' '+x.username+' '+(x.designation||''), f.q);
+        if(f.status && x.status!==f.status) return false;
+        return match(x.full_name+' '+x.email+' '+x.username+' '+(x.designation||'')+' '+(x.department_code||''), f.q);
       });
-      return table(['Faculty','Designation','Assigned subjects','Status',''], listF.map(function(x){
+      return table(['Faculty','Department','Designation','Assigned subjects','Status',''], listF.map(function(x){
         var subs = DB.subjects.filter(function(s){ return (s.teachers||[]).indexOf(x.id)>-1; }).map(function(s){ return s.code; });
-        return '<tr>'+who(ini(x.full_name), x.full_name, x.email || x.username)+'<td data-l="Designation">'+esc(x.designation || 'Faculty')+'</td><td data-l="Assigned">'+badges(subs, 'None')+'</td><td data-l="Status">'+onb(x)+'</td><td class="act">'+act('fac',x)+'</td></tr>';
+        return '<tr>'+who(ini(x.full_name), x.full_name, x.email || x.username)+
+          '<td data-l="Department">'+(x.department_code?esc(x.department_code):'<span class="none">—</span>')+'</td>'+
+          '<td data-l="Designation">'+esc(x.designation || 'Faculty')+'</td>'+
+          '<td data-l="Assigned">'+badges(subs, 'None')+'</td>'+
+          '<td data-l="Status">'+accSt(x)+'</td><td class="act">'+act('fac',x)+'</td></tr>';
       }), emptyBox('No faculty found','No faculty member matches your search or filters.'));
     }
     var listS = DB.students.filter(function(x){
@@ -422,12 +555,13 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       if(f.prog && String(x.department)!==String(f.prog)) return false;
       if(f.year && x.batch_name!==f.year) return false;
       if(f.sem && String(b ? b.semester : '')!==String(f.sem)) return false;
+      if(f.status && x.status!==f.status) return false;
       return match(x.full_name+' '+x.email+' '+x.username+' '+x.roll_no, f.q);
     });
-    return table(['Student','Programme · batch','Status',''], listS.map(function(x){
+    return table(['Student','Programme · Batch','Status',''], listS.map(function(x){
       var b = by(DB.batches, x.batch);
-      var lbl = (x.department_code || '—') + (x.batch_name ? ' · ' + x.batch_name + (b ? ' (Sem ' + b.semester + ')' : '') : '');
-      return '<tr>'+who(ini(x.full_name), x.full_name, (x.roll_no ? x.roll_no + ' · ' : '') + (x.email || x.username))+'<td data-l="Programme · batch">'+esc(lbl)+'</td><td data-l="Status">'+onb(x)+'</td><td class="act">'+act('stu',x)+'</td></tr>';
+      var lbl = x.batch_name ? ((x.department_code || '—') + ' · ' + x.batch_name + (b ? ' (Sem ' + b.semester + ')' : '')) : (x.department_code ? x.department_code + ' · Unassigned' : 'Unassigned');
+      return '<tr>'+who(ini(x.full_name), x.full_name, (x.roll_no ? x.roll_no + ' · ' : '') + (x.email || x.username))+'<td data-l="Programme · Batch">'+esc(lbl)+'</td><td data-l="Status">'+accSt(x)+'</td><td class="act">'+act('stu',x)+'</td></tr>';
     }), emptyBox('No students found','No student matches your search or filters.'));
   }
   function users(){
@@ -435,61 +569,305 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     return '<h1 class="t">Users</h1><div class="seg" role="tablist">'+[['fac','Faculty',DB.faculty.length],['stu','Students',DB.students.length]].map(function(x){
       return '<button role="tab" data-a="pv" data-v="'+x[0]+'" aria-selected="'+(S.pv===x[0])+'">'+x[1]+'<span class="cnt">'+x[2]+'</span></button>';
     }).join('')+'</div><div class="card"><div class="tools"><label class="srch"><span class="sr">Search</span>'+ic('search')+'<input data-q="1" type="search" placeholder="Search '+(fac?'faculty by name or email':'students by name, roll number or email')+'" value="'+esc(S.f.q)+'"></label>'+
-      sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+(fac?'':sel('sem','All semesters',semOpts(),S.f.sem))+
+      sel('prog','All programmes',progOpts(),S.f.prog)+sel('year','All academic years',yearOpts(),S.f.year)+(fac?'':sel('sem','All semesters',semOpts(),S.f.sem))+sel('status','All statuses',statusOpts(),S.f.status)+
       (fac?'<button class="btn sec" data-a="new" data-t="impf">'+ic('upload')+'Import faculty</button><button class="btn" data-a="new" data-t="fac">'+ic('plus')+'Add faculty</button>':'<button class="btn sec" data-a="new" data-t="imp">'+ic('upload')+'Import students</button><button class="btn" data-a="new" data-t="stu">'+ic('plus')+'Add student</button>')+
       '</div><div id="res">'+usersRes()+'</div></div>';
   }
 
   /* ---- Detail Drawer ---- */
+  function deleteConfirmBox(kind, id, warningText, actionName, forceFlag){
+    var isAsk = S.confirmDelete && S.confirmDelete.kind === kind && String(S.confirmDelete.id) === String(id);
+    if(!isAsk) return '';
+    return '<div class="cbox"><p>'+esc(warningText)+'</p><div class="row"><button type="button" class="btn danger sm" data-a="'+actionName+'" data-id="'+id+'"'+(forceFlag?' data-force="1"':'')+'>Confirm Delete</button><button type="button" class="btn sec sm" data-a="del-cancel">Cancel</button></div></div>';
+  }
+
   function drawer(){
     var d = S.detail, h = '', body = '';
     if(d){
-      if(d.t === 'yr'){
+      if(d.t === 'prog'){
+        var p = by(DB.depts, d.id);
+        if(p){
+          var hasChildren = (p.batch_count || 0) > 0 || (p.subject_count || 0) > 0;
+          h = '<div class="tt"><h2 id="drt">'+esc(p.code+' · '+p.name)+'</h2><small>Programme details</small></div>';
+          body = '<dl><dt>Code</dt><dd>'+esc(p.code)+'</dd><dt>Name</dt><dd>'+esc(p.name)+'</dd><dt>Batches</dt><dd>'+(p.batch_count||0)+'</dd><dt>Subjects</dt><dd>'+(p.subject_count||0)+'</dd></dl>'+
+            '<div class="row"><button type="button" class="btn sm sec" data-a="edit" data-t="prog" data-id="'+p.id+'">Edit</button><button type="button" class="btn sm danger" data-a="del-ask" data-kind="prog" data-id="'+p.id+'">Delete Programme</button></div>'+
+            deleteConfirmBox('prog', p.id, hasChildren ? 'This programme has '+(p.batch_count||0)+' batch(es) and '+(p.subject_count||0)+' subject(s). Deleting will also remove all associated batches and subjects.' : 'Permanently delete programme '+p.code+'?', 'del-prog-do', hasChildren);
+        }
+      } else if(d.t === 'yr'){
         var b = by(DB.batches, d.id);
         if(b){
           var ss = DB.subjects.filter(function(s){ return String(s.department)===String(b.department) && s.academic_year===b.name; });
+          var yrs = (b.start_year && b.end_year) ? (b.start_year+'–'+b.end_year) : (b.start_year || b.end_year || '—');
           h = '<div class="tt"><h2 id="drt">'+esc(b.department_code+' · '+b.name)+'</h2><small>'+esc(b.department_name)+'</small></div>';
-          body = '<dl><dt>Students</dt><dd>'+b.student_count+'</dd><dt>Subjects</dt><dd>'+ss.length+'</dd><dt>Semester</dt><dd>'+b.semester+'</dd></dl>'+
-            '<div class="row"><button class="btn sm sec" data-a="promote" data-id="'+b.id+'">Advance Semester</button></div>'+
-            '<div><h3>Subjects and faculty</h3>'+list(ss, function(s){
-              return pcard(esc(s.code)+' · '+esc(s.name), 'Semester '+s.semester+' · '+(s.teacher_names.length?esc(s.teacher_names.join(', ')):'No faculty assigned'));
-            }, 'No subjects yet.')+'</div>';
+          body = '<dl><dt>Programme</dt><dd>'+esc(b.department_code+' · '+b.department_name)+'</dd><dt>Semester</dt><dd>Semester '+b.semester+'</dd><dt>Years</dt><dd>'+esc(yrs)+'</dd><dt>Students</dt><dd>'+b.student_count+'</dd><dt>Subjects</dt><dd>'+ss.length+'</dd></dl>'+
+            '<div class="row"><button type="button" class="btn sm" data-a="manage-students" data-id="'+b.id+'">Manage Students</button><button type="button" class="btn sm sec" data-a="promote" data-id="'+b.id+'"'+(b.semester>=10?' disabled':'')+'>'+(b.semester>=10?'Final Semester (10)':'Advance Semester')+'</button><button type="button" class="btn sm danger" data-a="del-ask" data-kind="batch" data-id="'+b.id+'">Delete Batch</button></div>'+
+            deleteConfirmBox('batch', b.id, b.student_count > 0 ? 'This batch has '+b.student_count+' assigned student(s). Deleting will unlink them (students remain in the system as unassigned).' : 'Permanently delete batch '+b.name+'?', 'del-batch-do', b.student_count > 0)+
+            '<div><h3>Matching subjects ('+ss.length+')</h3>'+list(ss, function(s){
+              return pcard(esc(s.code)+' · '+esc(s.name), 'Semester '+s.semester+' · '+(s.teacher_names.length?esc(s.teacher_names.join(', ')):'Unassigned'));
+            }, 'No subjects created for this batch year yet.')+'</div>';
+        }
+      } else if(d.t === 'sub'){
+        var sub = by(DB.subjects, d.id);
+        if(sub){
+          var deptBatches = DB.batches.filter(function(bx){ return String(bx.department)===String(sub.department); });
+          var batchChoiceOpts = (deptBatches.length ? deptBatches : DB.batches).map(function(bx){
+            return [bx.id, bx.department_code+' · '+bx.name+' (Sem '+bx.semester+' · '+bx.student_count+' students)'];
+          });
+          var memRows = (S.detailData && S.detailData.members) || [];
+          h = '<div class="tt"><h2 id="drt">'+esc(sub.code+' · '+sub.name)+'</h2><small>'+esc(sub.department_code)+' · Semester '+sub.semester+(sub.academic_year?' · '+esc(sub.academic_year):'')+'</small></div>';
+          body = '<dl><dt>Programme</dt><dd>'+esc(sub.department_code+' · '+sub.department_name)+'</dd><dt>Semester</dt><dd>Semester '+sub.semester+'</dd><dt>Academic year</dt><dd>'+esc(sub.academic_year||'—')+'</dd><dt>Faculty</dt><dd>'+(sub.teacher_names.length?esc(sub.teacher_names.join(', ')):'Unassigned')+'</dd><dt>Enrolled</dt><dd>'+(sub.student_count||0)+' students</dd></dl>'+
+            '<div class="row"><button type="button" class="btn sm sec" data-a="edit" data-t="sub" data-id="'+sub.id+'">Edit</button><button type="button" class="btn sm danger" data-a="del-ask" data-kind="sub" data-id="'+sub.id+'">Delete Subject</button></div>'+
+            deleteConfirmBox('sub', sub.id, 'Permanently delete subject '+sub.code+' · '+sub.name+'?', 'del-sub-do', false)+
+            (batchChoiceOpts.length ? '<div class="li"><b>Enroll Batch into Subject</b><span>Adds all active students from the selected batch into '+esc(sub.code)+'.</span><div class="row" style="margin-top:10px;align-items:center"><select id="sub-enroll-batch" class="in" style="flex:1;max-width:none">'+opt(batchChoiceOpts,'','')+'</select><button type="button" class="btn sm" data-a="sub-enroll-batch" data-id="'+sub.id+'">Enroll Batch</button></div></div>' : '')+
+            '<div><h3>Enrolled students ('+(S.detailLoading?'…':memRows.length)+')</h3>'+
+            (S.detailLoading ? '<div class="mini">Loading enrolled students…</div>' : (S.detailError ? '<div class="mini">'+esc(S.detailError)+'</div>' : list(memRows, function(m){
+              return '<div class="li"><div class="pr" style="border:0;padding:0"><div><b>'+esc(m.full_name)+'</b><span>'+esc(m.roll_no||m.username)+(m.email?' · '+esc(m.email):'')+'</span></div><button type="button" class="btn sm sec" data-a="sub-rm-stu" data-id="'+sub.id+'" data-u="'+m.user_id+'">Remove</button></div></div>';
+            }, 'No students enrolled in this subject yet.')))+
+            '</div>';
         }
       } else if(S.detailLoading){
         h = '<div class="tt"><h2 id="drt">Loading…</h2></div>';
-        body = '<div class="mini">Fetching records from server…</div>';
+        body = '<div class="mini">Fetching account details…</div>';
+      } else if(S.detailError){
+        h = '<div class="tt"><h2 id="drt">Could not load details</h2></div>';
+        body = '<div class="empty"><b>Error loading account</b><p>'+esc(S.detailError)+'</p><button type="button" class="btn sm" data-a="view" data-t="'+esc(d.t)+'" data-id="'+esc(d.id)+'">Retry</button></div>';
       } else if(S.detailData){
         var dd = S.detailData, u = dd.user;
+        var canInvite = u.email && (u.status === 'pending_activation' || u.status === 'invitation_expired');
+        var isSelf = DB.me && String(DB.me.id) === String(u.id);
         if(d.t === 'stu'){
-          h = '<span class="av">'+ini(u.full_name)+'</span><div class="tt"><h2 id="drt">'+esc(u.full_name)+'</h2><small>'+esc(u.roll_no||u.username)+' · '+(u.is_active?'Active':'Inactive')+'</small></div>';
-          body = '<dl><dt>Roll number</dt><dd>'+esc(u.roll_no||'—')+'</dd><dt>Programme</dt><dd>'+esc(u.department_name||'—')+'</dd><dt>Batch</dt><dd>'+esc(u.batch||'—')+'</dd><dt>Email</dt><dd>'+esc(u.email||'—')+'</dd><dt>Practicals</dt><dd>'+dd.summary.approved+' of '+dd.summary.total+' approved</dd></dl>'+
-            '<div class="row"><button class="btn sm sec" data-a="edit" data-t="stu" data-id="'+u.id+'">Edit</button><button class="btn sm sec" data-a="tog" data-t="stu" data-id="'+u.id+'">'+(u.is_active?'Deactivate account':'Activate account')+'</button></div>'+
-            '<div><h3>Enrolled classrooms &amp; subjects</h3>'+list(dd.enrolled, function(item){
-              return '<div class="li"><b>'+esc(item.code)+' · '+esc(item.name)+'</b><span>'+esc(item.faculty)+'</span>'+
-                item.practicals.map(function(p){ return '<div class="pr"><span>'+esc(p.title)+'</span>'+stb(p.status)+'</div>'; }).join('')+
-                '<span class="sub" style="margin-top:8px"><b style="display:inline">Lab record:</b> '+esc(item.record_status)+'</span></div>';
-            }, 'Not enrolled in any classroom or subject.')+'</div>'+
-            '<div><h3>Submission history ('+dd.submissions.length+')</h3>'+list(dd.submissions, function(m){
-              return '<div class="li"><div class="pr" style="border:0;padding:0"><b>'+esc(m.practical_title)+'</b>'+stb(m.status)+'</div><span>Updated '+fmt(m.submitted_at)+(m.approved_by?' · reviewed by '+esc(m.approved_by)+' on '+fmt(m.approved_at):'')+(m.event_count?' · '+m.event_count+' activity events':'')+'</span>'+(m.teacher_note?'<span class="sub">Feedback: '+esc(m.teacher_note)+'</span>':'')+'<details><summary>View source code</summary><pre>'+esc(m.code||'')+'</pre></details></div>';
-            }, 'No submissions yet.')+'</div>';
+          var batchLbl = u.batch ? (u.batch + (u.semester ? ' (Semester ' + u.semester + ')' : '')) : 'Unassigned';
+          h = '<span class="av">'+ini(u.full_name)+'</span><div class="tt"><h2 id="drt">'+esc(u.full_name)+'</h2><small>'+esc(u.roll_no||u.username)+'</small></div>'+accSt(u);
+          body = '<dl><dt>Roll number</dt><dd>'+esc(u.roll_no||'—')+'</dd><dt>Department</dt><dd>'+esc(u.department_name||'—')+'</dd><dt>Batch</dt><dd>'+esc(batchLbl)+'</dd><dt>Email</dt><dd>'+esc(u.email||'—')+'</dd><dt>Username</dt><dd>'+esc(u.username)+'</dd><dt>Account status</dt><dd>'+accSt(u)+'</dd><dt>Joined</dt><dd>'+esc(fmt(u.date_joined)||'—')+'</dd><dt>Last sign-in</dt><dd>'+esc(fmt(u.last_login)||'Never')+'</dd></dl>'+
+            '<div class="row"><button type="button" class="btn sm sec" data-a="edit" data-t="stu" data-id="'+u.id+'">Edit</button><button type="button" class="btn sm sec" data-a="tog" data-t="stu" data-id="'+u.id+'">'+(u.is_active?'Deactivate':'Activate')+'</button>'+(canInvite?'<button type="button" class="btn sm sec" data-a="resend-inv" data-id="'+u.id+'">Resend Invitation</button>':'')+(isSelf?'':'<button type="button" class="btn sm danger" data-a="del-ask" data-kind="user" data-id="'+u.id+'">Delete</button>')+'</div>'+
+            deleteConfirmBox('user', u.id, 'Permanently delete student account '+u.full_name+'? This cannot be undone.', 'del-user-do', false)+
+            '<div><h3>Enrolled subjects ('+dd.enrolled.length+')</h3>'+list(dd.enrolled, function(item){
+              return pcard(esc(item.code)+' · '+esc(item.name), esc(item.department_code)+' · Semester '+item.semester+(item.academic_year?' · '+esc(item.academic_year):'')+' · Faculty: '+esc(item.faculty));
+            }, 'Not enrolled in any subjects yet.')+'</div>';
         } else {
-          h = '<span class="av">'+ini(u.full_name)+'</span><div class="tt"><h2 id="drt">'+esc(u.full_name)+'</h2><small>'+esc(u.email||u.username)+'</small></div>';
-          body = '<dl><dt>Designation</dt><dd>'+esc(u.designation||'Faculty')+'</dd><dt>Account</dt><dd>'+(u.is_active?'Active':'Inactive')+'</dd><dt>Pending reviews</dt><dd>'+dd.pending_reviews.length+'</dd><dt>Reviewed</dt><dd>'+dd.review_history.length+'</dd></dl>'+
-            '<div class="row"><button class="btn sm sec" data-a="edit" data-t="fac" data-id="'+u.id+'">Edit</button><button class="btn sm sec" data-a="tog" data-t="fac" data-id="'+u.id+'">'+(u.is_active?'Deactivate account':'Activate account')+'</button></div>'+
-            '<div><h3>Assigned subjects ('+dd.subjects.length+')</h3>'+list(dd.subjects, function(s){ return pcard(esc(s.code)+' · '+esc(s.name), esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+' · Semester '+s.semester+' · '+s.student_count+' students'); }, 'No subjects assigned.')+'</div>'+
-            '<div><h3>Practicals created ('+dd.practicals_created.length+')</h3>'+list(dd.practicals_created, function(p){ return pcard(esc(p.title), esc(p.code)+' · '+fmt(p.created_at)+' · '+p.submission_count+' submissions'); }, 'No practicals created yet.')+'</div>'+
-            '<div><h3>Pending reviews ('+dd.pending_reviews.length+')</h3>'+list(dd.pending_reviews, function(m){ return pcard(esc(m.student_name)+' · '+esc(m.practical_title), 'Submitted '+fmt(m.submitted_at)); }, 'Nothing awaiting review.')+'</div>'+
-            '<div><h3>Review and approval history ('+dd.review_history.length+')</h3>'+list(dd.review_history, function(m){ return '<div class="li"><div class="pr" style="border:0;padding:0"><b>'+esc(m.student_name)+' · '+esc(m.practical_title)+'</b>'+stb(m.status)+'</div><span>Reviewed '+fmt(m.reviewed_at)+'</span>'+(m.teacher_note?'<span class="sub">Feedback: '+esc(m.teacher_note)+'</span>':'')+'</div>'; }, 'No reviews yet.')+'</div>';
+          h = '<span class="av">'+ini(u.full_name)+'</span><div class="tt"><h2 id="drt">'+esc(u.full_name)+'</h2><small>'+esc(u.email||u.username)+'</small></div>'+accSt(u);
+          body = '<dl><dt>Designation</dt><dd>'+esc(u.designation||'Faculty')+'</dd><dt>Department</dt><dd>'+esc(u.department_name||'—')+'</dd><dt>Email</dt><dd>'+esc(u.email||'—')+'</dd><dt>Username</dt><dd>'+esc(u.username)+'</dd><dt>Account status</dt><dd>'+accSt(u)+'</dd><dt>Joined</dt><dd>'+esc(fmt(u.date_joined)||'—')+'</dd><dt>Last sign-in</dt><dd>'+esc(fmt(u.last_login)||'Never')+'</dd></dl>'+
+            '<div class="row"><button type="button" class="btn sm sec" data-a="edit" data-t="fac" data-id="'+u.id+'">Edit</button><button type="button" class="btn sm sec" data-a="tog" data-t="fac" data-id="'+u.id+'">'+(u.is_active?'Deactivate':'Activate')+'</button>'+(canInvite?'<button type="button" class="btn sm sec" data-a="resend-inv" data-id="'+u.id+'">Resend Invitation</button>':'')+(isSelf?'':'<button type="button" class="btn sm danger" data-a="del-ask" data-kind="user" data-id="'+u.id+'">Delete</button>')+'</div>'+
+            deleteConfirmBox('user', u.id, 'Permanently delete faculty account '+u.full_name+'? This cannot be undone.', 'del-user-do', false)+
+            '<div><h3>Assigned subjects ('+dd.subjects.length+')</h3>'+list(dd.subjects, function(s){
+              return pcard(esc(s.code)+' · '+esc(s.name), esc(s.department_code)+(s.academic_year?' · '+esc(s.academic_year):'')+' · Semester '+s.semester+' · '+s.student_count+' students');
+            }, 'No subjects assigned yet.')+'</div>';
         }
       }
     }
     return '<div class="scrim'+(d?' on':'')+'" data-a="close"></div><aside class="dr'+(d?' on':'')+'" role="dialog" aria-modal="true" aria-labelledby="drt"'+(d?'':' inert')+'><div class="drh">'+h+'<button class="x" data-a="close" aria-label="Close details">'+ic('x')+'</button></div><div class="drb">'+body+'</div></aside>';
   }
 
+  /* ---- Manage Students Drawer ---- */
+  function rosterPager(data, actionName){
+    if(!data || !data.count) return '';
+    var p = data.page || 1, pages = data.total_pages || 1, ps = data.page_size || 20, n = data.count;
+    var a = (p - 1) * ps + 1, b = Math.min(n, p * ps), btns = '';
+    for(var i = 1; i <= pages; i++){
+      if(pages <= 7 || i === 1 || i === pages || Math.abs(i - p) <= 1){
+        btns += '<button type="button" data-a="'+actionName+'" data-n="'+i+'"'+(i===p?' aria-current="page"':'')+'>'+i+'</button>';
+      } else if(btns.slice(-3) !== '…'){
+        btns += '<span class="none" style="padding:0 4px">…</span>';
+      }
+    }
+    return '<div class="foot"><span>Showing '+a+'–'+b+' of '+n+'</span><div class="pager"><button type="button" data-a="'+actionName+'" data-n="'+(p-1)+'"'+(p<=1?' disabled':'')+'>Previous</button>'+btns+'<button type="button" data-a="'+actionName+'" data-n="'+(p+1)+'"'+(p>=pages?' disabled':'')+'>Next</button></div></div>';
+  }
+
+  function rosterBody(){
+    var R = S.roster; if(!R) return '';
+    var b = by(DB.batches, R.batchId) || (R.listData && R.listData.batch);
+    if(R.tab === 'list'){
+      if(R.listLoading) return '<div class="mini">Loading batch students…</div>';
+      if(R.listError) return '<div class="empty"><b>Could not load students</b><p>'+esc(R.listError)+'</p><button type="button" class="btn sm" data-a="r-reload">Retry</button></div>';
+      var ld = R.listData || { count: 0, results: [] };
+      var rows = ld.results || [];
+      if(!rows.length){
+        return R.q
+          ? '<div class="empty"><b>No matching students</b><p>No students in this batch match “'+esc(R.q)+'”.</p><button type="button" class="btn sm sec" data-a="r-clearq">Clear search</button></div>'
+          : '<div class="empty"><b>No students in this batch yet</b><p>Add existing unassigned students or import a roster from Excel/CSV.</p><div class="row" style="justify-content:center"><button type="button" class="btn sm" data-a="rtab" data-v="add">Add Existing Students</button><button type="button" class="btn sm sec" data-a="rtab" data-v="import">Import from Excel/CSV</button></div></div>';
+      }
+      var trs = rows.map(function(u){
+        var confirming = String(R.confirmRemoveId) === String(u.id);
+        var actHtml = confirming
+          ? '<div class="acts"><button type="button" class="btn sm" data-a="r-rm-do" data-id="'+u.id+'"'+(R.removingId===u.id?' disabled':'')+'>'+(R.removingId===u.id?'Removing…':'Confirm')+'</button><button type="button" class="btn sm sec" data-a="r-rm-cancel">Cancel</button></div>'
+          : '<button type="button" class="btn sm sec" data-a="r-rm-ask" data-id="'+u.id+'">Remove</button>';
+        return '<tr><td data-l="Roll no"><b>'+esc(u.roll_no || '—')+'</b></td>'+
+          '<td class="first" data-l="Name"><div class="who"><span class="av" aria-hidden="true">'+ini(u.full_name)+'</span><div><b>'+esc(u.full_name)+'</b><small>'+esc(u.username)+'</small></div></div></td>'+
+          '<td data-l="Email">'+esc(u.email || '—')+'</td>'+
+          '<td data-l="Status">'+accSt(u)+'</td>'+
+          '<td class="act">'+actHtml+'</td></tr>';
+      }).join('');
+      return '<div class="tw"><table><thead><tr><th>Roll no</th><th>Student</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>'+trs+'</tbody></table></div>'+rosterPager(ld, 'rpg');
+    }
+    if(R.tab === 'add'){
+      if(R.addLoading) return '<div class="mini">Searching unassigned students…</div>';
+      if(R.addError) return '<div class="empty"><b>Could not load unassigned students</b><p>'+esc(R.addError)+'</p><button type="button" class="btn sm" data-a="ru-reload">Retry</button></div>';
+      var ud = R.unassignedData || { count: 0, results: [] };
+      var urows = ud.results || [];
+      var selIds = R.selectedIds || [];
+      var selMap = {}; selIds.forEach(function(id){ selMap[String(id)] = true; });
+      var allVisibleSelected = urows.length > 0 && urows.every(function(u){ return selMap[String(u.id)]; });
+      var errHtml = '';
+      if(R.addSubmitError){
+        var errs = R.addRowErrors || [];
+        var hasAssigned = errs.some(function(x){ return x.code === 'already_assigned'; });
+        errHtml = '<div class="li" style="border-color:#8A1C1C;background:#FFF7F7"><b style="color:#8A1C1C">'+esc(R.addSubmitError)+'</b>'+
+          (errs.length ? '<ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:#8A1C1C">'+errs.map(function(er){ return '<li>'+esc(er.message)+'</li>'; }).join('')+'</ul>' : '')+
+          (hasAssigned ? '<div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-a="r-add-move">Move assigned students to this batch</button></div>' : '')+
+          '</div>';
+      }
+      if(!urows.length){
+        return errHtml + '<div class="empty"><b>No unassigned students found</b><p>'+(R.uq ? 'No unassigned students match “'+esc(R.uq)+'”.' : 'All existing student accounts are already assigned to batches. You can import new students in the Import tab.')+'</p>'+(R.uq ? '<button type="button" class="btn sm sec" data-a="ru-clearq">Clear search</button>' : '<button type="button" class="btn sm" data-a="rtab" data-v="import">Import from Excel/CSV</button>')+'</div>';
+      }
+      var utrs = urows.map(function(u){
+        var chk = !!selMap[String(u.id)];
+        return '<tr><td><input type="checkbox" data-rchk="'+u.id+'"'+(chk?' checked':'')+' aria-label="Select '+esc(u.full_name)+'"></td>'+
+          '<td data-l="Roll no"><b>'+esc(u.roll_no || '—')+'</b></td>'+
+          '<td data-l="Name"><b>'+esc(u.full_name)+'</b><span class="sub">'+esc(u.email || u.username)+'</span></td>'+
+          '<td data-l="Programme">'+(u.department_code ? esc(u.department_code) : '<span class="none">—</span>')+'</td>'+
+          '<td data-l="Status">'+accSt(u)+'</td></tr>';
+      }).join('');
+      return errHtml +
+        '<div class="row" style="justify-content:space-between;align-items:center"><span class="none" style="font-size:13.5px"><b>'+selIds.length+'</b> student'+(selIds.length===1?'':'s')+' selected</span>'+
+        '<button type="button" class="btn sm" data-a="r-add-submit"'+(selIds.length && !R.adding?'':' disabled')+'>'+(R.adding?'Adding…':'Add Selected ('+selIds.length+')')+'</button></div>'+
+        '<div class="tw"><table><thead><tr><th style="width:36px"><input type="checkbox" data-rchkall="1"'+(allVisibleSelected?' checked':'')+' aria-label="Select all on page"></th><th>Roll no</th><th>Student</th><th>Programme</th><th>Status</th></tr></thead><tbody>'+utrs+'</tbody></table></div>'+
+        rosterPager(ud, 'rupg');
+    }
+    // Import tab
+    if(R.impDone){
+      var d = R.impDone;
+      var errList = (d.errors && d.errors.length) ? '<details style="margin-top:8px"><summary>Skipped row details ('+d.errors.length+')</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:13px">'+d.errors.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul></details>' : '';
+      return '<div class="okbox" role="status"><span class="okc">'+ic('check')+'</span><div><b>'+d.created+' student'+(d.created===1?'':'s')+' imported into '+esc(b?b.department_code+' · '+b.name:'batch')+'</b><p>'+(d.skipped?d.skipped+' row'+(d.skipped===1?' was':'s were')+' skipped (missing, invalid, or duplicate). ':'')+'Activation invitation emails have been sent to newly created students.</p>'+errList+'</div></div>'+
+        '<div class="row"><button type="button" class="btn sec" data-a="r-imp-reset">Import another file</button><button type="button" class="btn" data-a="rtab" data-v="list">View Batch Roster</button></div>';
+    }
+    var pv = R.impPreview;
+    var sumHtml = '';
+    if(R.impLoading){
+      sumHtml = '<div class="mini">Reading and validating spreadsheet…</div>';
+    } else if(pv){
+      var sm = pv.summary || { total: pv.rows.length, valid: 0, invalid: 0, duplicate: 0 };
+      sumHtml = '<div class="sum"><b>'+sm.total+' row'+(sm.total===1?'':'s')+' in '+esc(pv.file)+'</b><span class="st ok">'+sm.valid+' valid</span><span class="st warn">'+sm.invalid+' invalid</span><span class="st na">'+sm.duplicate+' duplicate</span></div>'+
+        '<div class="tw pv"><table><thead><tr><th>#</th><th>Roll no</th><th>Student name</th><th>Email</th><th>Status</th></tr></thead><tbody>'+
+        pv.rows.map(function(o){
+          var badgeCls = { ok:'ok', miss:'warn', dup:'na' }[o.status] || 'na';
+          return '<tr><td data-l="#">'+o.row+'</td><td data-l="Roll no">'+(o.roll_no?esc(o.roll_no):'<span class="none">—</span>')+'</td><td data-l="Name">'+(o.name?esc(o.name):'<span class="none">—</span>')+'</td><td data-l="Email">'+(o.email?esc(o.email):'<span class="none">—</span>')+'</td><td data-l="Status"><span class="st '+badgeCls+'">'+esc(o.message)+'</span></td></tr>';
+        }).join('')+'</tbody></table></div>';
+    }
+    var okCnt = pv && pv.summary ? pv.summary.valid : 0;
+    return '<div class="fl"><span class="fi">'+ic('doc')+'</span><div><b>Import students into '+esc(b?b.department_code+' · '+b.name:'this batch')+'</b><small>Columns: Student Name, Roll Number, Email (.xlsx or .csv). Students are auto-assigned and sent activation emails.</small></div>'+
+      '<button type="button" class="btn sec sm" data-a="r-dl-tpl">'+ic('dl')+'Download Template</button>'+
+      '<label class="upl"><input type="file" class="sr" data-rimp="1" accept=".csv,.xlsx"><span class="btn sm">'+ic('upload')+(R.impFile?'Choose another file':'Upload .xlsx / .csv')+'</span></label></div>'+
+      (R.impError ? '<p class="err" role="alert">'+esc(R.impError)+'</p>' : '')+
+      sumHtml+
+      '<div class="row">'+(pv ? '<button type="button" class="btn sec" data-a="r-imp-reset">Clear</button>' : '')+
+      '<button type="button" class="btn" data-a="r-imp-confirm"'+(okCnt && !R.impSubmitting?'':' disabled')+'>'+(R.impSubmitting?'Importing…':'Confirm Import'+(okCnt?' ('+okCnt+')':''))+'</button></div>';
+  }
+
+  function rosterDrawer(){
+    var R = S.roster;
+    var b = R ? (by(DB.batches, R.batchId) || (R.listData && R.listData.batch)) : null;
+    var h = '', body = '';
+    if(R && b){
+      var totalCnt = (R.listData && typeof R.listData.count === 'number') ? R.listData.count : b.student_count;
+      var yrs = (b.start_year && b.end_year) ? (' · '+b.start_year+'–'+b.end_year) : '';
+      h = '<div class="tt"><h2 id="rst-t">Manage Students · '+esc(b.name)+'</h2><small>'+esc(b.department_code+' · '+b.department_name+' · Semester '+b.semester+yrs+' · '+totalCnt+' student'+(totalCnt===1?'':'s'))+'</small></div>';
+      var tabs = [['list','Roster ('+totalCnt+')'],['add','Add Existing Students'],['import','Import from Excel/CSV']];
+      var tabBar = '<div class="seg" role="tablist" style="margin-bottom:4px">'+tabs.map(function(x){
+        return '<button type="button" role="tab" data-a="rtab" data-v="'+x[0]+'" aria-selected="'+(R.tab===x[0])+'">'+x[1]+'</button>';
+      }).join('')+'</div>';
+      var searchBar = '';
+      if(R.tab === 'list'){
+        searchBar = '<div class="tools" style="margin-bottom:0"><label class="srch"><span class="sr">Search batch students</span>'+ic('search')+'<input data-rq="list" type="search" placeholder="Search by name, roll number, or email…" value="'+esc(R.q||'')+'"></label><button type="button" class="btn sec" data-a="r-reload">Refresh</button></div>';
+      } else if(R.tab === 'add'){
+        searchBar = '<div class="tools" style="margin-bottom:0"><label class="srch"><span class="sr">Search unassigned students</span>'+ic('search')+'<input data-rq="add" type="search" placeholder="Search unassigned students by name, roll number, or email…" value="'+esc(R.uq||'')+'"></label><button type="button" class="btn sec" data-a="ru-reload">Refresh</button></div>';
+      }
+      body = tabBar + searchBar + '<div id="roster-body" style="display:flex;flex-direction:column;gap:14px">'+rosterBody()+'</div>';
+    }
+    return '<div class="scrim'+(R?' on':'')+'" data-a="rclose"></div><aside class="dr wide'+(R?' on':'')+'" role="dialog" aria-modal="true" aria-labelledby="rst-t"'+(R?'':' inert')+'><div class="drh">'+h+'<button type="button" class="x" data-a="rclose" aria-label="Close manage students">'+ic('x')+'</button></div><div class="drb">'+body+'</div></aside>';
+  }
+
+  function rosterUpdate(){
+    var rb = document.getElementById('roster-body');
+    if(rb) rb.innerHTML = rosterBody();
+  }
+
+  function loadBatchStudents(opts){
+    var R = S.roster; if(!R) return Promise.resolve();
+    if(!opts || !opts.silent){ R.listLoading = true; R.listError = ''; rosterUpdate(); }
+    return LaboraAPI.admin.getBatchStudents(R.batchId, { q: R.q || '', page: R.page || 1, page_size: 10 }).then(function(data){
+      if(!S.roster || String(S.roster.batchId) !== String(R.batchId)) return;
+      S.roster.listLoading = false;
+      S.roster.listError = '';
+      S.roster.listData = data;
+      render();
+    }).catch(function(err){
+      if(!S.roster || String(S.roster.batchId) !== String(R.batchId)) return;
+      S.roster.listLoading = false;
+      S.roster.listError = err.message;
+      rosterUpdate();
+    });
+  }
+
+  function loadUnassignedStudents(opts){
+    var R = S.roster; if(!R) return Promise.resolve();
+    if(!opts || !opts.silent){ R.addLoading = true; R.addError = ''; rosterUpdate(); }
+    return LaboraAPI.admin.listUnassignedStudents({ q: R.uq || '', page: R.upage || 1, page_size: 12 }).then(function(data){
+      if(!S.roster || String(S.roster.batchId) !== String(R.batchId)) return;
+      S.roster.addLoading = false;
+      S.roster.addError = '';
+      S.roster.unassignedData = data;
+      rosterUpdate();
+    }).catch(function(err){
+      if(!S.roster || String(S.roster.batchId) !== String(R.batchId)) return;
+      S.roster.addLoading = false;
+      S.roster.addError = err.message;
+      rosterUpdate();
+    });
+  }
+
+  function openManageStudents(batchId){
+    S.detail = null; S.detailData = null;
+    S.roster = {
+      batchId: batchId,
+      tab: 'list',
+      q: '', page: 1, listData: null, listLoading: true, listError: '',
+      confirmRemoveId: null, removingId: null,
+      uq: '', upage: 1, unassignedData: null, addLoading: false, addError: '',
+      selectedIds: [], adding: false, addSubmitError: '', addRowErrors: [],
+      impFile: null, impPreview: null, impLoading: false, impError: '', impSubmitting: false, impDone: null
+    };
+    render();
+    loadBatchStudents();
+  }
+
   /* ---- Modals ---- */
-  function F(n, l, x, o, req){
-    var c = Array.isArray(o) ? '<select name="'+n+'">'+opt(o, x)+'</select>' : '<input name="'+n+'" type="'+(n==='email'?'email':(n==='sem'?'number':(n==='password'?'password':'text')))+'" value="'+esc(x==null?'':x)+'"'+(req!==false?' required':'')+'>';
-    return '<label>'+l+c+'</label>';
+  function F(n, l, x, o, req, extraAttrs){
+    var attrs = extraAttrs ? ' ' + extraAttrs : '';
+    var c = Array.isArray(o)
+      ? '<select name="'+n+'"'+attrs+'>'+opt(o, x)+'</select>'
+      : '<input name="'+n+'" type="'+(n==='email'?'email':(n==='sem'||n==='start_year'||n==='end_year'?'number':(n==='password'?'password':'text')))+'" value="'+esc(x==null?'':x)+'"'+(req!==false?' required':'')+attrs+'>';
+    return '<label>'+l+c+'<span class="ferr" data-ferr="'+n+'"></span></label>';
+  }
+  function clearModalErrors(form){
+    var er = document.getElementById('err'); if(er) er.textContent = '';
+    if(!form) return;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-ferr]'), function(el){ el.textContent = ''; });
+    Array.prototype.forEach.call(form.querySelectorAll('.invalid'), function(el){ el.classList.remove('invalid'); el.removeAttribute('aria-invalid'); });
+  }
+  function showModalErrors(form, err){
+    var parsed = LaboraAPI.fieldErrors(err);
+    var er = document.getElementById('err');
+    var mappedAny = false;
+    if(form && parsed.fields){
+      Object.keys(parsed.fields).forEach(function(k){
+        var targetName = k === 'semester' ? 'sem' : k;
+        var ferr = form.querySelector('[data-ferr="'+targetName+'"]') || form.querySelector('[data-ferr="'+k+'"]');
+        var inp = form.querySelector('[name="'+targetName+'"]') || form.querySelector('[name="'+k+'"]');
+        if(ferr){ ferr.textContent = parsed.fields[k]; mappedAny = true; }
+        if(inp){ inp.classList.add('invalid'); inp.setAttribute('aria-invalid', 'true'); }
+      });
+    }
+    if(er) er.textContent = mappedAny && !err.data.detail && !err.data.non_field_errors ? '' : (parsed.detail || err.message);
   }
   function impPrev(){
     var I=S.imp, rs=I.rows, stu=I.kind==='stu', n=function(k){return rs.filter(function(x){return x.status===k}).length}, v=function(x){return x?esc(x):'<span class="none">—</span>'};
@@ -505,20 +883,164 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(D){
       body='<div class="okbox" role="status"><span class="okc">'+ic('check')+'</span><div><b>'+D.n+' '+(D.n===1?N.replace(/s$/,''):N)+' imported successfully</b><p>'+(D.skip?D.skip+' record'+(D.skip===1?' was':'s were')+' skipped (missing, invalid or duplicate).':'No records were skipped.')+'</p></div></div><div class="row"><button type="button" class="btn" data-a="mclose">Done</button></div>';
     } else {
-      var bo = batchOpts();
+      var bo = [['', 'No default batch (use file Batch column)']].concat(batchOpts());
       var pvHtml = S.imp ? impPrev() : '';
       var okCount = S.imp ? S.imp.rows.filter(function(r){ return r.status === 'ok'; }).length : 0;
-      body=(stu && bo.length ? '<div class="fr">'+F('batch_id','Default academic batch (when file omits batch)', (S.imp && S.imp.batchId) || bo[0][0], bo)+'</div>' : '')+
-        '<div><span class="lab">File (.csv or .xlsx)</span><label class="upl"><input type="file" class="sr" data-imp="'+m.t+'" accept=".csv,.xlsx"><span class="btn sec">'+ic('upload')+'Choose file</span><span id="fn" class="none">'+(S.imp?esc(S.imp.file):'No file chosen')+'</span></label></div>'+
-        '<p class="none" style="font-size:13px;margin:0">'+(stu?'Columns: Student Name, Roll Number, Email (optional), Academic Batch (optional). Duplicate roll numbers are skipped.':'Columns: Faculty Name, Email, Designation. Duplicate emails are skipped.')+'</p>'+
+      body=(stu ? '<div class="fr">'+F('batch_id','Default academic batch (when file omits batch)', (S.imp && S.imp.batchId) || (batchOpts()[0] ? batchOpts()[0][0] : ''), bo, false)+'</div>' : '')+
+        '<div class="fl"><span class="fi">'+ic('doc')+'</span><div><b>Upload spreadsheet (.csv or .xlsx)</b><small id="fn">'+(S.imp?esc(S.imp.file):'No file chosen')+'</small></div>'+
+        '<button type="button" class="btn sec sm" data-a="dl-imp-tpl" data-kind="'+(stu?'student':'faculty')+'">'+ic('dl')+'Template</button>'+
+        '<label class="upl"><input type="file" class="sr" data-imp="'+m.t+'" accept=".csv,.xlsx"><span class="btn sec sm">'+ic('upload')+'Choose file</span></label></div>'+
+        '<p class="none" style="font-size:13px;margin:0">'+(stu?'Columns: Student Name, Roll Number, Email (optional), Academic Batch (optional).':'Columns: Faculty Name, Email, Designation.')+'</p>'+
         '<div id="imp">'+pvHtml+'</div><p id="err" class="err" role="alert"></p>'+
         '<div class="row"><button type="button" class="btn sec" data-a="mclose">Cancel</button><button class="btn" id="impb"'+(okCount?'':' disabled')+'>Confirm Import'+(okCount?' ('+okCount+')':'')+'</button></div>';
     }
     return '<div class="mdl" data-a="mclose"><form class="mb wide" role="dialog" aria-modal="true" aria-label="Import '+N+'"><div class="ovh"><h2>Import '+N+'</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div>'+body+'</form></div>';
   }
+  var JINJA_TAG_RE = new RegExp('(\\'+'{'+'\\'+'{'+'[\\s\\S]*?\\'+'}\\'+'\}|\\'+'{'+'%[\\s\\S]*?%\\'+'})', 'g');
+  function highlightPaperJinja(root){
+    if(!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [];
+    var n;
+    while((n = walker.nextNode())){
+      if(n.nodeValue && (n.nodeValue.indexOf('{'+'{') > -1 || n.nodeValue.indexOf('{'+'%') > -1)){
+        nodes.push(n);
+      }
+    }
+    nodes.forEach(function(tn){
+      var txt = tn.nodeValue;
+      JINJA_TAG_RE.lastIndex = 0;
+      if(!JINJA_TAG_RE.test(txt)) return;
+      JINJA_TAG_RE.lastIndex = 0;
+      var frag = document.createDocumentFragment();
+      var last = 0, match;
+      while((match = JINJA_TAG_RE.exec(txt)) !== null){
+        if(match.index > last) frag.appendChild(document.createTextNode(txt.slice(last, match.index)));
+        var sp = document.createElement('span');
+        sp.className = 'ph-tag';
+        sp.textContent = match[0];
+        frag.appendChild(sp);
+        last = match.index + match[0].length;
+      }
+      if(last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+      if(tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+    });
+  }
+  function blocksToFallbackHtml(blocks){
+    return (blocks || []).map(function(b){
+      if(b.type === 'heading'){
+        var tag = b.level === 1 ? 'h1' : (b.level === 2 ? 'h2' : 'h3');
+        return '<'+tag+'>'+esc(b.text)+'</'+tag+'>';
+      }
+      if(b.type === 'table'){
+        return '<table><tbody>'+b.rows.map(function(row){
+          return '<tr>'+row.map(function(cell){ return '<td><p>'+esc(cell)+'</p></td>'; }).join('')+'</tr>';
+        }).join('')+'</tbody></table>';
+      }
+      return '<p>'+esc(b.text)+'</p>';
+    }).join('');
+  }
+  function updateRteActiveState(){
+    var bar = document.getElementById('rte-bar');
+    if(!bar) return;
+    bar.querySelectorAll('[data-rte="cmd"]').forEach(function(btn){
+      var active = false;
+      try { active = document.queryCommandState(btn.dataset.cmd); } catch(_){}
+      btn.classList.toggle('on', !!active);
+    });
+    var fmtVal = '';
+    try { fmtVal = String(document.queryCommandValue('formatBlock') || '').replace(/[<>]/g, '').toUpperCase(); } catch(_){}
+    bar.querySelectorAll('[data-rte="block"]').forEach(function(btn){
+      btn.classList.toggle('on', fmtVal === btn.dataset.val);
+    });
+  }
+  function renderDocPreview(m, tpl){
+    if(m.previewLoading) return '<div class="doc-paper"><div class="mini">Loading document preview…</div></div>';
+    var pd = m.previewData;
+    var docHtml = pd && pd.preview_available ? (pd.html || blocksToFallbackHtml(pd.blocks)) : '';
+    if(pd && pd.preview_available && docHtml){
+      return '<div id="doc-paper" class="doc-paper">'+docHtml+'</div>';
+    }
+    var fbMsg = m.previewError || (pd && pd.detail) || 'Inline preview is unavailable for this document. Download the file to inspect it.';
+    return '<div class="fl"><span class="fi">'+ic('doc')+'</span><div><b>'+esc(tpl.fileName || tpl.name)+'</b><small>'+esc(fbMsg)+'</small></div>'+
+      '<button type="button" class="btn sec sm" data-a="dltpl" data-kind="record">'+ic('dl')+'Download</button></div>';
+  }
+  function loadTemplatePreview(modalRef){
+    LaboraAPI.admin.previewTemplate('record').then(function(data){
+      if(!S.modal || S.modal !== modalRef) return;
+      S.modal.previewLoading = false;
+      S.modal.previewData = data;
+      S.modal.previewError = '';
+      render();
+    }).catch(function(err){
+      if(!S.modal || S.modal !== modalRef) return;
+      S.modal.previewLoading = false;
+      S.modal.previewData = null;
+      S.modal.previewError = err.message || 'Unable to load preview.';
+      render();
+    });
+  }
+  function tplAddModal(m){
+    var fName = (m.pendingFile && m.pendingFile.name) || '';
+    var existing = getTemplates().length > 0;
+    var h = F('name','Template Name','') +
+      '<div><span class="lab">Upload Word Template (.docx)</span>'+
+      '<div class="fl"><span class="fi">'+ic('doc')+'</span><div><b id="tpl-fn">'+(fName ? esc(fName) : 'No .docx file chosen')+'</b><small>Accepted formats: .doc, .docx (max 5 MB)</small></div>'+
+      '<label class="upl"><input type="file" class="sr" data-tplfile="1" accept=".doc,.docx"><span class="btn sec sm">'+ic('upload')+(fName?'Change File':'Choose .docx')+'</span></label></div><span class="ferr" data-ferr="file"></span></div>'+
+      (existing ? '<p class="none" style="font-size:12.5px;margin:0">Note: Uploading a new template replaces the current active Lab Record template.</p>' : '');
+    return '<div class="mdl" data-a="mclose"><form class="mb" role="dialog" aria-modal="true" aria-label="Add Template" novalidate><div class="ovh"><h2>Add Template</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div><div class="fr">'+h+'</div><p id="err" class="err" role="alert"></p><div class="row"><button type="button" class="btn sec" data-a="mclose">Cancel</button><button class="btn" type="submit">Save Template</button></div></form></div>';
+  }
+  function tplViewEditModal(m){
+    var tpl = findTemplate(m.id);
+    if(!tpl) return '';
+    var pd = m.previewData;
+    var canEditDoc = !!(pd && pd.preview_available && (pd.html || (pd.blocks && pd.blocks.length)));
+    if(!m.edit){
+      var metaBar = '<div class="tpl-meta-bar">'+tplStatusBadge(tpl)+
+        '<span><b>'+esc(tpl.fileName || '—')+'</b></span>'+
+        '<span>·</span><span>'+esc(fmtSize(tpl.fileSize))+'</span>'+
+        '<span>·</span><span>Updated '+esc(tpl.updatedAt ? fmt(tpl.updatedAt) : 'on server')+'</span></div>';
+      return '<div class="mdl" data-a="mclose"><div class="mb docwide" role="dialog" aria-modal="true" aria-label="View Template"><div class="ovh"><h2>'+esc(tpl.name)+'</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div>'+
+        metaBar+
+        renderDocPreview(m, tpl)+
+        '<div class="row"><button type="button" class="btn sec sm" data-a="dltpl" data-kind="record">'+ic('dl')+'Download (.docx)</button><span style="flex:1"></span><button type="button" class="btn sec" data-a="mclose">Close</button><button type="button" class="btn" data-a="tpl-edit-mode"'+(canEditDoc?'':' disabled')+'>Edit Document</button></div></div></div>';
+    }
+    var docHtml = (pd && (pd.html || blocksToFallbackHtml(pd.blocks))) || '<p></p>';
+    var bar = '<div id="rte-bar" class="rte-bar" role="toolbar" aria-label="Document formatting">'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="bold" title="Bold"><b>B</b></button>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="italic" title="Italic"><i>I</i></button>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="underline" title="Underline"><u>U</u></button>'+
+      '<span class="rte-sep"></span>'+
+      '<button type="button" class="rte-btn" data-rte="block" data-val="H1" title="Heading 1">H1</button>'+
+      '<button type="button" class="rte-btn" data-rte="block" data-val="H2" title="Heading 2">H2</button>'+
+      '<button type="button" class="rte-btn" data-rte="block" data-val="P" title="Normal paragraph">Normal</button>'+
+      '<span class="rte-sep"></span>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="justifyLeft" title="Align left">Left</button>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="justifyCenter" title="Align center">Center</button>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="justifyRight" title="Align right">Right</button>'+
+      '<span class="rte-sep"></span>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="insertUnorderedList" title="Bulleted list">• List</button>'+
+      '<button type="button" class="rte-btn" data-rte="cmd" data-cmd="insertOrderedList" title="Numbered list">1. List</button>'+
+    '</div>';
+    return '<div class="mdl" data-a="mclose"><div class="mb docwide" role="dialog" aria-modal="true" aria-label="Edit Document"><div class="ovh"><h2>Edit Document</h2><span class="st part">Editing</span><span style="flex:1"></span><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div>'+
+      '<div class="tpl-edit-bar"><label for="tpl-doc-name">Template Name</label><input id="tpl-doc-name" type="text" class="in tpl-name-in" value="'+esc(m.docName != null ? m.docName : tpl.name)+'" placeholder="Lab Record Template"><span class="sub" style="margin:0">Jinja2 tags like student placeholders are preserved verbatim.</span></div>'+
+      '<div class="rte-wrap">'+bar+'<div id="tpl-editor" class="rte-body" contenteditable="true" spellcheck="true" aria-label="Document body">'+docHtml+'</div></div>'+
+      '<p id="err" class="err" role="alert"></p>'+
+      '<div class="row"><button type="button" class="btn sec" data-a="tpl-edit-cancel">Cancel</button><button type="button" id="tpl-save-btn" class="btn" data-a="tpl-save-doc">Save Changes</button></div></div></div>';
+  }
+  function tplDelModal(m){
+    var tpl = findTemplate(m.id);
+    if(!tpl) return '';
+    return '<div class="mdl" data-a="mclose"><div class="mb" role="dialog" aria-modal="true" aria-label="Delete Template"><div class="ovh"><h2>Delete Template</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div>'+
+      '<div class="cbox"><p>Delete this template? This action cannot be undone.</p><span class="sub">Template: <b>'+esc(tpl.name)+'</b></span></div>'+
+      '<div class="row"><button type="button" class="btn sec" data-a="mclose">Cancel</button><button type="button" class="btn danger" data-a="tpl-del-confirm" data-id="'+esc(tpl.id)+'">Delete</button></div></div></div>';
+  }
   function modal(){
     var m=S.modal; if(!m) return '';
     if(m.t==='imp'||m.t==='impf') return impModal();
+    if(m.t==='tpl-add') return tplAddModal(m);
+    if(m.t==='tpl-view') return tplViewEditModal(m);
+    if(m.t==='tpl-del') return tplDelModal(m);
     var t=m.t, id=m.id, v={};
     if(id){
       if(t==='stu') v=by(DB.students,id)||{};
@@ -532,16 +1054,24 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     var N = {stu:'student',fac:'faculty member',batch:'academic batch',sub:'subject',prog:'programme'};
     var h = '';
     if(t==='stu'){
+      var stuBatches = [['', 'Unassigned (no batch)']].concat(bo);
       var curB = DB.batches.filter(function(b){ return String(b.id)===String(v.batch); })[0];
       h = F('full_name','Full name',v.full_name) + F('roll_no','Register / roll number',v.roll_no) + F('email','Email',v.email,null,false) +
-          (bo.length ? F('batch_id','Programme and batch', curB?curB.id:(bo[0]&&bo[0][0]), bo) : '') +
+          F('batch_id','Programme and batch', curB?curB.id:'', stuBatches, false) +
           F('password', id?'New password (leave blank to keep)':'Password (leave blank to send activation email)', '', null, false);
     } else if(t==='fac'){
+      var facDepts = [['', 'No department']].concat(po);
       h = F('full_name','Full name',v.full_name) + F('email','Email',v.email) + F('designation','Designation',v.designation||'Assistant Professor') +
-          (po.length ? F('department','Department', v.department||(po[0]&&po[0][0]), po, false) : '') +
+          F('department','Department', v.department||'', facDepts, false) +
           F('password', id?'New password (leave blank to keep)':'Password (leave blank to send activation email)', '', null, false);
     } else if(t==='batch'){
-      h = F('department','Programme',v.department||(po[0]&&po[0][0]),po) + F('name','Academic year (e.g. 2026-2028)',v.name) + F('sem','Semester',v.semester||1,semOpts());
+      h = F('department','Programme',v.department||(po[0]&&po[0][0]),po) +
+          F('name','Batch name (e.g. MCA 2025-27 or 2025-27)',v.name,null,false,'placeholder="e.g. 2025-27"') +
+          '<div class="fr2">'+
+            F('start_year','Start year',v.start_year,null,false,'min="1900" max="2100" placeholder="e.g. 2025"') +
+            F('end_year','End year',v.end_year,null,false,'min="1900" max="2100" placeholder="e.g. 2027"') +
+          '</div>'+
+          F('sem','Semester',v.semester||1,semOpts());
     } else if(t==='sub'){
       h = F('code','Subject code',v.code) + F('name','Subject name',v.name) +
           F('department','Programme',v.department||(po[0]&&po[0][0]),po) +
@@ -550,20 +1080,69 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     } else if(t==='prog'){
       h = F('code','Programme code (e.g. MCA, MSc)',v.code) + F('name','Programme full name',v.name);
     }
-    return '<div class="mdl" data-a="mclose"><form class="mb" role="dialog" aria-modal="true"><div class="ovh"><h2>'+(id?'Edit ':'Add ')+N[t]+'</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div><div class="fr">'+h+'</div><p id="err" class="err" role="alert"></p><div class="row"><button type="button" class="btn sec" data-a="mclose">Cancel</button><button class="btn" type="submit">Save</button></div></form></div>';
+    return '<div class="mdl" data-a="mclose"><form class="mb" role="dialog" aria-modal="true" novalidate><div class="ovh"><h2>'+(id?'Edit ':'Add ')+N[t]+'</h2><button type="button" class="x" data-a="mclose" aria-label="Close">'+ic('x')+'</button></div><div class="fr">'+h+'</div><p id="err" class="err" role="alert"></p><div class="row"><button type="button" class="btn sec" data-a="mclose">Cancel</button><button class="btn" type="submit">Save</button></div></form></div>';
   }
 
   function render(){
     var app=document.getElementById('app');
-    var pg = S.loading ? '<h1 class="t">Dashboard</h1><div class="card"><div class="mini">Loading…</div></div>' : {dash:dash,struct:struct,users:users}[S.page]();
-    app.innerHTML = hdr()+'<main class="content'+(S.anim?' pg-in':'')+'">'+pg+'</main>'+drawer()+modal();
+    var pg = S.loading
+      ? '<h1 class="t">Dashboard</h1><div class="card"><div class="mini">Loading…</div></div>'
+      : (S.loadError
+          ? '<h1 class="t">Dashboard</h1><div class="card"><div class="empty"><b>Could not load admin portal</b><p>'+esc(S.loadError)+'</p><button type="button" class="btn sm" data-a="retry-load">Retry</button></div></div>'
+          : {dash:dash,struct:struct,users:users}[S.page]());
+    app.innerHTML = hdr()+'<main class="content'+(S.anim?' pg-in':'')+'">'+pg+'</main>'+drawer()+rosterDrawer()+modal();
     S.anim=false;
     var f=document.querySelector('.fw'); if(f) document.documentElement.style.setProperty('--navh', f.offsetHeight+'px');
+    highlightPaperJinja(document.getElementById('doc-paper'));
+    if(S.modal && S.modal.focusEditor){
+      S.modal.focusEditor = false;
+      var edEl = document.getElementById('tpl-editor');
+      if(edEl){ edEl.focus(); updateRteActiveState(); }
+    }
   }
   function resUpdate(){ var r=document.getElementById('res'); if(r) r.innerHTML = S.page==='struct' ? structRes() : usersRes(); }
-  function goPage(p, v){ S.page=p; if(p==='users'&&v)S.pv=v; if(p==='struct'&&v)S.sv=v; resetF(); S.detail=null; S.detailData=null; S.anim=true; render(); window.scrollTo(0,0); }
+  function goPage(p, v){ S.page=p; if(p==='users'&&v)S.pv=v; if(p==='struct'&&v)S.sv=v; resetF(); S.detail=null; S.detailData=null; S.detailError=''; S.confirmDelete=null; S.roster=null; S.anim=true; render(); window.scrollTo(0,0); }
+
+  var rSearchTimer = null;
+  function submitAddRosterStudents(move){
+    var R = S.roster; if(!R || !R.selectedIds.length) return;
+    R.adding = true; R.addSubmitError = ''; R.addRowErrors = [];
+    rosterUpdate();
+    LaboraAPI.admin.addBatchStudents(R.batchId, R.selectedIds, move).then(function(res){
+      R.adding = false;
+      R.selectedIds = [];
+      R.addSubmitError = '';
+      R.addRowErrors = [];
+      toast('Added ' + res.added + ' student' + (res.added === 1 ? '' : 's') + ' to batch');
+      return Promise.all([loadAll(), loadBatchStudents({ silent: true }), loadUnassignedStudents({ silent: true })]);
+    }).catch(function(err){
+      R.adding = false;
+      R.addSubmitError = err.message;
+      R.addRowErrors = (err.data && Array.isArray(err.data.errors)) ? err.data.errors : [];
+      rosterUpdate();
+    });
+  }
+
+  document.addEventListener('mousedown', function(e){
+    if(e.target.closest('[data-rte]')) e.preventDefault();
+  });
 
   document.addEventListener('click', function(e){
+    var rteBtn = e.target.closest('[data-rte]');
+    if(rteBtn){
+      var ed = document.getElementById('tpl-editor');
+      if(ed){
+        if(document.activeElement !== ed) ed.focus();
+        if(rteBtn.dataset.rte === 'cmd'){
+          document.execCommand(rteBtn.dataset.cmd, false, null);
+        } else if(rteBtn.dataset.rte === 'block'){
+          document.execCommand('formatBlock', false, '<' + rteBtn.dataset.val + '>');
+        }
+        if(S.modal) S.modal.dirty = true;
+        updateRteActiveState();
+      }
+      return;
+    }
     var el = e.target.closest('[data-a]'); if(!el) return;
     var a = el.dataset.a;
     if(a==='mclose' && e.target!==el && el.classList.contains('mdl')) return;
@@ -572,18 +1151,233 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     if(a==='sv'){ S.sv=el.dataset.v; resetF(); S.anim=true; render(); return; }
     if(a==='pg'){ var n=parseInt(el.dataset.n,10); if(n>0){ S.pg=n; resUpdate(); } return; }
     if(a==='clear'){ resetF(); render(); return; }
-    if(a==='cleardf'){ S.df = {year:'', batch:'', sem:''}; loadOverview(); return; }
+    if(a==='retry-load'){ S.loading=true; S.loadError=''; render(); loadAll(); return; }
+    if(a==='cleardf'){ S.df = {dept:'', batch:'', sem:''}; loadOverview(); return; }
     if(a==='logout'){ LaboraAPI.logout(); return; }
-    if(a==='close'){ S.detail=null; S.detailData=null; render(); return; }
+    if(a==='close'){ S.detail=null; S.detailData=null; S.detailError=''; S.confirmDelete=null; render(); return; }
+    if(a==='del-ask'){ S.confirmDelete = { kind: el.dataset.kind, id: el.dataset.id }; render(); return; }
+    if(a==='del-cancel'){ S.confirmDelete = null; render(); return; }
+    if(a==='del-prog-do'){
+      el.disabled = true;
+      LaboraAPI.admin.deleteDepartment(el.dataset.id, el.dataset.force === '1').then(function(){
+        S.confirmDelete = null; S.detail = null; S.detailData = null;
+        toast('Programme deleted');
+        return loadAll();
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='del-batch-do'){
+      el.disabled = true;
+      LaboraAPI.admin.deleteBatch(el.dataset.id, el.dataset.force === '1').then(function(){
+        S.confirmDelete = null; S.detail = null; S.detailData = null;
+        toast('Batch deleted');
+        return loadAll();
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='del-sub-do'){
+      el.disabled = true;
+      LaboraAPI.admin.deleteSubject(el.dataset.id).then(function(){
+        S.confirmDelete = null; S.detail = null; S.detailData = null;
+        toast('Subject deleted');
+        return loadAll();
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='del-user-do'){
+      el.disabled = true;
+      LaboraAPI.admin.deleteUser(el.dataset.id).then(function(res){
+        S.confirmDelete = null; S.detail = null; S.detailData = null;
+        toast((res && res.detail) || 'User account deleted');
+        return loadAll();
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='resend-inv'){
+      el.disabled = true;
+      LaboraAPI.admin.resendUserInvitation(el.dataset.id).then(function(){
+        toast('Activation invitation resent');
+        return loadAll();
+      }).catch(function(err){ toast(err.message); }).finally(function(){ el.disabled = false; });
+      return;
+    }
+    if(a==='sub-enroll-batch'){
+      var bSelSub = document.getElementById('sub-enroll-batch');
+      if(!bSelSub || !bSelSub.value){ toast('Select a batch to enroll'); return; }
+      el.disabled = true;
+      LaboraAPI.admin.enrollBatchToSubject(el.dataset.id, bSelSub.value).then(function(res){
+        toast('Enrolled ' + res.enrolled + ' student' + (res.enrolled === 1 ? '' : 's') + (res.already_enrolled ? ' (' + res.already_enrolled + ' already enrolled)' : ''));
+        return Promise.all([
+          loadAll(),
+          LaboraAPI.admin.getSubjectMembers(el.dataset.id, 'student').then(function(mems){ S.detailData = { members: mems }; render(); })
+        ]);
+      }).catch(function(err){ toast(err.message); }).finally(function(){ el.disabled = false; });
+      return;
+    }
+    if(a==='sub-rm-stu'){
+      el.disabled = true;
+      LaboraAPI.admin.removeSubjectStudent(el.dataset.id, el.dataset.u).then(function(){
+        toast('Student removed from subject');
+        return Promise.all([
+          loadAll(),
+          LaboraAPI.admin.getSubjectMembers(el.dataset.id, 'student').then(function(mems){ S.detailData = { members: mems }; render(); })
+        ]);
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='dl-imp-tpl'){
+      var ik = el.dataset.kind || 'student';
+      LaboraAPI.download('/api/users/import-template/?kind='+ik, 'labora-'+ik+'-template.xlsx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      return;
+    }
+    if(a==='tpl-add'){ S.modal = { t: 'tpl-add', pendingFile: null }; render(); return; }
+    if(a==='tpl-view'){
+      var vm = { t: 'tpl-view', id: el.dataset.id, edit: false, pendingFile: null, previewLoading: true, previewData: null, previewError: '', saving: false };
+      S.modal = vm;
+      render();
+      loadTemplatePreview(vm);
+      return;
+    }
+    if(a==='tpl-edit-mode' && S.modal && S.modal.t==='tpl-view'){
+      var curTpl = findTemplate(S.modal.id);
+      S.modal.edit = true;
+      S.modal.docName = curTpl ? curTpl.name : '';
+      S.modal.saving = false;
+      S.modal.focusEditor = true;
+      render();
+      return;
+    }
+    if(a==='tpl-edit-cancel' && S.modal && S.modal.t==='tpl-view'){
+      S.modal.edit = false;
+      S.modal.saving = false;
+      S.modal.docName = '';
+      render();
+      return;
+    }
+    if(a==='tpl-save-doc' && S.modal && S.modal.t==='tpl-view'){
+      if(S.modal.saving) return;
+      var editorEl = document.getElementById('tpl-editor');
+      var nameEl = document.getElementById('tpl-doc-name');
+      var errEl = document.getElementById('err');
+      var saveBtn = document.getElementById('tpl-save-btn');
+      if(errEl) errEl.textContent = '';
+      var htmlVal = editorEl ? editorEl.innerHTML : '';
+      var docName = nameEl ? nameEl.value.trim() : '';
+      if(!editorEl || !editorEl.textContent.trim() && htmlVal.indexOf('<table') === -1){
+        if(errEl) errEl.textContent = 'Document content cannot be empty.';
+        return;
+      }
+      S.modal.saving = true;
+      if(saveBtn){ saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
+      var modalTarget = S.modal;
+      LaboraAPI.admin.saveTemplateContent('record', htmlVal, docName).then(function(res){
+        if(res && res.settings) DB.settings = res.settings;
+        if(S.modal !== modalTarget) return;
+        modalTarget.edit = false;
+        modalTarget.saving = false;
+        modalTarget.previewLoading = false;
+        modalTarget.previewData = (res && res.preview) ? res.preview : modalTarget.previewData;
+        modalTarget.previewError = '';
+        toast('Template saved');
+        render();
+      }).catch(function(err){
+        if(S.modal === modalTarget) modalTarget.saving = false;
+        if(saveBtn){ saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
+        if(errEl) errEl.textContent = (err && err.message) || 'Failed to save template changes.';
+      });
+      return;
+    }
+    if(a==='tpl-del'){ S.modal = { t: 'tpl-del', id: el.dataset.id }; render(); return; }
+    if(a==='tpl-del-confirm'){
+      var dtpl = findTemplate(el.dataset.id);
+      if(!dtpl){ S.modal = null; render(); return; }
+      el.disabled = true;
+      LaboraAPI.admin.deleteTemplate('record').then(function(){
+        S.modal = null;
+        toast('Template deleted');
+        return loadAll();
+      }).catch(function(err){ el.disabled = false; toast(err.message); });
+      return;
+    }
+    if(a==='rclose'){ S.roster=null; render(); return; }
+    if(a==='manage-students'){ openManageStudents(el.dataset.id); return; }
+    if(a==='rtab' && S.roster){
+      S.roster.tab = el.dataset.v;
+      S.roster.confirmRemoveId = null;
+      render();
+      if(S.roster.tab === 'list') loadBatchStudents();
+      else if(S.roster.tab === 'add') loadUnassignedStudents();
+      return;
+    }
+    if(a==='rpg' && S.roster){ var rn = parseInt(el.dataset.n, 10); if(rn > 0){ S.roster.page = rn; loadBatchStudents(); } return; }
+    if(a==='rupg' && S.roster){ var run = parseInt(el.dataset.n, 10); if(run > 0){ S.roster.upage = run; loadUnassignedStudents(); } return; }
+    if(a==='r-reload' && S.roster){ loadBatchStudents(); return; }
+    if(a==='ru-reload' && S.roster){ loadUnassignedStudents(); return; }
+    if(a==='r-clearq' && S.roster){ S.roster.q = ''; S.roster.page = 1; render(); loadBatchStudents(); return; }
+    if(a==='ru-clearq' && S.roster){ S.roster.uq = ''; S.roster.upage = 1; render(); loadUnassignedStudents(); return; }
+    if(a==='r-rm-ask' && S.roster){ S.roster.confirmRemoveId = el.dataset.id; rosterUpdate(); return; }
+    if(a==='r-rm-cancel' && S.roster){ S.roster.confirmRemoveId = null; rosterUpdate(); return; }
+    if(a==='r-rm-do' && S.roster){
+      var sid = el.dataset.id;
+      S.roster.removingId = parseInt(sid, 10);
+      rosterUpdate();
+      LaboraAPI.admin.removeBatchStudent(S.roster.batchId, sid).then(function(){
+        S.roster.confirmRemoveId = null;
+        S.roster.removingId = null;
+        toast('Student removed from batch');
+        return Promise.all([loadAll(), loadBatchStudents({ silent: true })]);
+      }).catch(function(err){
+        if(S.roster){ S.roster.removingId = null; }
+        toast(err.message);
+        rosterUpdate();
+      });
+      return;
+    }
+    if(a==='r-add-submit' && S.roster){ submitAddRosterStudents(false); return; }
+    if(a==='r-add-move' && S.roster){ submitAddRosterStudents(true); return; }
+    if(a==='r-dl-tpl' && S.roster){
+      LaboraAPI.admin.downloadBatchImportTemplate(S.roster.batchId).then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      return;
+    }
+    if(a==='r-imp-reset' && S.roster){
+      S.roster.impFile = null; S.roster.impPreview = null; S.roster.impError = ''; S.roster.impDone = null;
+      rosterUpdate();
+      return;
+    }
+    if(a==='r-imp-confirm' && S.roster){
+      var R = S.roster; if(!R.impFile || R.impSubmitting) return;
+      R.impSubmitting = true; R.impError = ''; rosterUpdate();
+      LaboraAPI.admin.confirmBatchImport(R.batchId, R.impFile).then(function(res){
+        R.impSubmitting = false;
+        R.impDone = { created: res.created, skipped: res.skipped, errors: res.errors || [] };
+        R.impPreview = null;
+        R.impFile = null;
+        toast('Imported ' + res.created + ' student' + (res.created === 1 ? '' : 's'));
+        return Promise.all([loadAll(), loadBatchStudents({ silent: true })]);
+      }).catch(function(err){
+        R.impSubmitting = false;
+        R.impError = err.message;
+        rosterUpdate();
+      });
+      return;
+    }
     if(a==='mclose'){ S.modal=null; S.imp=null; S.impDone=null; render(); return; }
     if(a==='new' || a==='edit'){ S.modal={t:el.dataset.t, id:a==='edit'?el.dataset.id:null}; S.imp=null; S.impDone=null; render(); return; }
     if(a==='view'){
       S.detail = {t: el.dataset.t, id: el.dataset.id};
-      if(el.dataset.t === 'yr'){ S.detailLoading = false; render(); return; }
+      S.confirmDelete = null;
+      S.detailError = '';
+      if(el.dataset.t === 'yr' || el.dataset.t === 'prog'){ S.detailLoading = false; render(); return; }
       S.detailLoading = true; S.detailData = null; render();
+      if(el.dataset.t === 'sub'){
+        LaboraAPI.admin.getSubjectMembers(el.dataset.id, 'student').then(function(mems){
+          S.detailLoading = false; S.detailData = { members: mems || [] }; render();
+        }).catch(function(err){ S.detailLoading=false; S.detailError=err.message; render(); });
+        return;
+      }
       LaboraAPI.get('/api/admin/users/'+el.dataset.id+'/detail/').then(function(d){
         S.detailLoading = false; S.detailData = d; render();
-      }).catch(function(err){ S.detailLoading=false; toast(err.message); });
+      }).catch(function(err){ S.detailLoading=false; S.detailError=err.message; render(); });
       return;
     }
     if(a==='tog'){
@@ -605,34 +1399,80 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       return;
     }
     if(a==='promote'){
-      LaboraAPI.post('/api/batches/'+el.dataset.id+'/promote/', {}).then(function(b){
+      LaboraAPI.admin.promoteBatch(el.dataset.id).then(function(b){
         toast('Batch promoted to Semester '+b.semester);
         return loadAll();
       }).catch(function(err){ toast(err.message); });
       return;
     }
     if(a==='dltpl'){
-      var tk = el.dataset.kind || 'record';
-      LaboraAPI.download('/api/college-settings/template/?type='+tk, tk+'_template.docx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      var tplObj = findTemplate('record');
+      var fname = (tplObj && tplObj.fileName) || 'record_template.docx';
+      LaboraAPI.admin.downloadTemplate('record', fname).then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
       return;
     }
     if(a==='sampletpl'){
-      var sk = el.dataset.kind || 'record';
-      var sname = sk === 'section' ? 'LABORA_Section_Template_SAMPLE.docx' : 'LABORA_LabRecord_Template_SAMPLE.docx';
-      LaboraAPI.download('/api/admin/sample-record-template/?type='+sk, sname).then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
+      LaboraAPI.download('/api/admin/sample-record-template/?type=record', 'LABORA_LabRecord_Template_SAMPLE.docx').then(LaboraAPI.triggerSave).catch(function(err){ toast(err.message); });
       return;
     }
   });
 
   document.addEventListener('input', function(e){
     var t = e.target;
-    if(t.dataset.q){ S.f.q = t.value; S.pg = 1; resUpdate(); }
+    if(t.dataset.q){ S.f.q = t.value; S.pg = 1; resUpdate(); return; }
+    if(t.dataset.rq && S.roster){
+      var mode = t.dataset.rq;
+      clearTimeout(rSearchTimer);
+      if(mode === 'list'){
+        S.roster.q = t.value; S.roster.page = 1;
+        rSearchTimer = setTimeout(function(){ loadBatchStudents({ silent: true }); }, 180);
+      } else if(mode === 'add'){
+        S.roster.uq = t.value; S.roster.upage = 1;
+        rSearchTimer = setTimeout(function(){ loadUnassignedStudents({ silent: true }); }, 180);
+      }
+    }
   });
 
   document.addEventListener('change', function(e){
     var t = e.target;
     if(t.dataset.f){ S.f[t.dataset.f] = t.value; S.pg = 1; resUpdate(); return; }
     if(t.dataset.df){ S.df[t.dataset.df] = t.value; loadOverview(); return; }
+    if(t.dataset.rchk && S.roster){
+      var cid = parseInt(t.dataset.rchk, 10);
+      var idx = S.roster.selectedIds.indexOf(cid);
+      if(t.checked && idx < 0) S.roster.selectedIds.push(cid);
+      else if(!t.checked && idx > -1) S.roster.selectedIds.splice(idx, 1);
+      rosterUpdate();
+      return;
+    }
+    if(t.dataset.rchkall && S.roster){
+      var rows = (S.roster.unassignedData && S.roster.unassignedData.results) || [];
+      rows.forEach(function(u){
+        var idx = S.roster.selectedIds.indexOf(u.id);
+        if(t.checked && idx < 0) S.roster.selectedIds.push(u.id);
+        else if(!t.checked && idx > -1) S.roster.selectedIds.splice(idx, 1);
+      });
+      rosterUpdate();
+      return;
+    }
+    if(t.dataset.rimp && S.roster){
+      var rf = t.files[0]; if(!rf) return;
+      var R = S.roster;
+      R.impFile = rf; R.impPreview = null; R.impDone = null; R.impError = ''; R.impLoading = true;
+      rosterUpdate();
+      LaboraAPI.admin.previewBatchImport(R.batchId, rf).then(function(res){
+        R.impLoading = false;
+        R.impPreview = res;
+        rosterUpdate();
+      }).catch(function(err){
+        R.impLoading = false;
+        R.impFile = null;
+        R.impError = err.message;
+        t.value = '';
+        rosterUpdate();
+      });
+      return;
+    }
     if(t.dataset.asg){
       var val = t.value; if(!val) return;
       var payload = val === '__none' ? {action:'clear'} : {action:'add', faculty_id: val};
@@ -642,15 +1482,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       }).catch(function(err){ toast(err.message); });
       return;
     }
-    if(t.dataset.tplup){
-      var tkind = t.dataset.tplup, f0 = t.files[0], terr = document.getElementById('terr-'+tkind);
-      if(!f0) return;
-      if(terr) terr.textContent = '';
-      var fd = new FormData(); fd.append('file', f0);
-      LaboraAPI.upload('/api/college-settings/template/?type='+tkind, fd).then(function(){
-        toast('Template uploaded');
-        return loadAll();
-      }).catch(function(err){ if(terr) terr.textContent = err.message; t.value=''; });
+    if(t.dataset.tplfile && S.modal){
+      var tf = t.files[0]; if(!tf) return;
+      S.modal.pendingFile = tf;
+      var fnEl = document.getElementById('tpl-fn');
+      if(fnEl) fnEl.textContent = tf.name;
       return;
     }
     if(t.dataset.imp){
@@ -682,11 +1518,53 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
 
   document.addEventListener('submit', function(e){
     e.preventDefault();
+    var form = e.target;
     var m = S.modal; if(!m) return;
-    var fd = new FormData(e.target);
+    clearModalErrors(form);
+    var subBtn = form.querySelector('button[type="submit"], #impb');
+    var setSaving = function(on){
+      if(!subBtn) return;
+      subBtn.disabled = on;
+      if(!subBtn.id){
+        if(on){ subBtn.dataset.origTxt = subBtn.textContent; subBtn.textContent = 'Saving…'; }
+        else if(subBtn.dataset.origTxt){ subBtn.textContent = subBtn.dataset.origTxt; }
+      }
+    };
+    var fd = new FormData(form);
     var g = function(n){ return String(fd.get(n) || '').trim(); };
     var E = function(msg){ var el=document.getElementById('err'); if(el) el.textContent = msg; };
     var t = m.t, id = m.id;
+
+    if(t === 'tpl-add'){
+      var tName = g('name');
+      var pFile = m.pendingFile || null;
+      if(!tName){
+        var nf = form.querySelector('[data-ferr="name"]');
+        var ni = form.querySelector('[name="name"]');
+        if(nf) nf.textContent = 'Template name is required.';
+        if(ni) ni.classList.add('invalid');
+        return;
+      }
+      if(!pFile){
+        var ff = form.querySelector('[data-ferr="file"]');
+        if(ff) ff.textContent = 'Please choose a .doc or .docx template file.';
+        else E('Please choose a .doc or .docx template file.');
+        return;
+      }
+      setSaving(true);
+      var tfd = new FormData();
+      tfd.append('file', pFile);
+      tfd.append('name', tName);
+      LaboraAPI.upload('/api/college-settings/template/?type=record', tfd)
+        .then(function(cs){
+          if(cs) DB.settings = cs;
+          S.modal = null;
+          toast('Template uploaded');
+          render();
+        })
+        .catch(function(err){ setSaving(false); E(err.message); });
+      return;
+    }
 
     if(t === 'imp' || t === 'impf'){
       if(!S.imp || !S.imp.fileObj) return;
@@ -694,29 +1572,49 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
       formD.append('file', S.imp.fileObj);
       formD.append('kind', t === 'imp' ? 'student' : 'faculty');
       if(S.imp.batchId) formD.append('batch_id', S.imp.batchId);
+      setSaving(true);
       LaboraAPI.upload('/api/users/import/', formD).then(function(res){
         S.pv = t === 'imp' ? 'stu' : 'fac';
         S.impDone = { n: res.created, skip: res.skipped };
         S.imp = null;
         return loadAll();
-      }).catch(function(err){ E(err.message); });
+      }).catch(function(err){ setSaving(false); E(err.message); });
       return;
     }
 
     var reqPromise;
     if(t === 'stu'){
-      var body = { full_name: g('full_name'), roll_no: g('roll_no'), email: g('email'), role: 'student' };
-      if(g('batch_id')) body.batch_id = parseInt(g('batch_id'), 10);
+      var rawBid = g('batch_id');
+      var body = {
+        full_name: g('full_name'),
+        roll_no: g('roll_no'),
+        email: g('email'),
+        role: 'student',
+        batch_id: rawBid ? parseInt(rawBid, 10) : null
+      };
       if(g('password')) body.password = g('password');
       reqPromise = id ? LaboraAPI.patch('/api/users/'+id+'/', body) : LaboraAPI.post('/api/users/', body);
     } else if(t === 'fac'){
-      var fbody = { full_name: g('full_name'), email: g('email'), designation: g('designation'), role: 'teacher' };
-      if(g('department')) fbody.department = parseInt(g('department'), 10);
+      var rawDid = g('department');
+      var fbody = {
+        full_name: g('full_name'),
+        email: g('email'),
+        designation: g('designation'),
+        role: 'teacher',
+        department: rawDid ? parseInt(rawDid, 10) : null
+      };
       if(g('password')) fbody.password = g('password');
       reqPromise = id ? LaboraAPI.patch('/api/users/'+id+'/', fbody) : LaboraAPI.post('/api/users/', fbody);
     } else if(t === 'batch'){
-      var bbody = { department: parseInt(g('department'), 10), name: g('name'), semester: parseInt(g('sem'), 10) || 1 };
-      reqPromise = id ? LaboraAPI.patch('/api/batches/'+id+'/', bbody) : LaboraAPI.post('/api/batches/', bbody);
+      var sy = g('start_year'), ey = g('end_year');
+      var bbody = {
+        department: parseInt(g('department'), 10),
+        name: g('name'),
+        start_year: sy === '' ? null : sy,
+        end_year: ey === '' ? null : ey,
+        semester: g('sem') || 1
+      };
+      reqPromise = id ? LaboraAPI.admin.updateBatch(id, bbody) : LaboraAPI.admin.createBatch(bbody);
     } else if(t === 'sub'){
       var sbody = {
         code: g('code').toUpperCase(),
@@ -732,16 +1630,33 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     }
 
     if(reqPromise){
+      setSaving(true);
       reqPromise.then(function(){
         S.modal = null; toast('Saved');
-        return loadAll();
-      }).catch(function(err){ E(err.message); });
+        return loadAll().then(function(){
+          if(S.detail && (S.detail.t === 'stu' || S.detail.t === 'fac') && id && String(S.detail.id) === String(id)){
+            return LaboraAPI.get('/api/admin/users/'+id+'/detail/').then(function(d){ S.detailData=d; render(); });
+          }
+        });
+      }).catch(function(err){ setSaving(false); showModalErrors(form, err); });
     }
+  });
+
+  document.addEventListener('keyup', function(e){
+    if(e.target && e.target.id === 'tpl-editor') updateRteActiveState();
+  });
+  document.addEventListener('mouseup', function(e){
+    if(e.target && e.target.closest && e.target.closest('#tpl-editor')) updateRteActiveState();
+  });
+  document.addEventListener('input', function(e){
+    if(e.target && e.target.id === 'tpl-doc-name' && S.modal){ S.modal.docName = e.target.value; }
+    if(e.target && e.target.id === 'tpl-editor' && S.modal){ S.modal.dirty = true; }
   });
 
   document.addEventListener('keydown', function(e){
     if(e.key !== 'Escape') return;
     if(S.modal){ S.modal=null; S.imp=null; S.impDone=null; render(); }
+    else if(S.roster){ S.roster=null; render(); }
     else if(S.detail){ S.detail=null; S.detailData=null; render(); }
   });
 
@@ -749,7 +1664,11 @@ pre{margin:8px 0 0;padding:10px 12px;background:#0E2233;color:#E6EDF3;border-rad
     DB.me = me;
     render();
     return loadAll();
-  }).catch(function(){});
+  }).catch(function(err){
+    S.loading = false;
+    S.loadError = (err && err.message) || 'Unable to verify admin session.';
+    render();
+  });
 })();
 </script>
 </body>

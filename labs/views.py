@@ -1375,8 +1375,8 @@ def admin_overview(request):
     students = list(students_qs)
     faculty = list(faculty_qs)
     subjects = list(subjects_qs)
-    practicals = list(practicals_qs)
-    recent_subs = list(submissions_qs.order_by("-updated_at")[:50])
+    practicals = list(practicals_qs.order_by("-created_at")[:25])
+    recent_subs = list(submissions_qs.order_by("-updated_at")[:25])
 
     sub_status_counts = dict(submissions_qs.values_list("status").annotate(c=Count("id")))
     years = {b.name for b in batches}
@@ -1435,39 +1435,32 @@ def admin_overview(request):
             "faculty_names": fac_names,
             "academic_label": f"{s.department.code} · {s.academic_year or ('Sem ' + str(s.semester))}",
             "student_count": stu_count,
-            "practical_count": s.practicals.count(),
+            "practical_count": len(s.practicals.all()),
             "submission_count": st_stat.get("total", 0),
             "approved_count": st_stat.get("approved", 0),
             "pending_count": st_stat.get("pending", 0),
         })
 
     events = []
-    for st in students:
+    for entry in LogEntry.objects.select_related("user").order_by("-action_time")[:20]:
+        who = (entry.user.get_full_name() or entry.user.username) if entry.user else "Admin"
         events.append({
-            "at": st.date_joined.isoformat(),
-            "icon": "cap",
-            "who": st.get_full_name() or st.username,
-            "role": "Student",
-            "text": " was added as a student",
-        })
-    for fc in faculty:
-        events.append({
-            "at": fc.date_joined.isoformat(),
+            "at": entry.action_time.isoformat(),
             "icon": "user",
-            "who": fc.get_full_name() or fc.username,
-            "role": "Faculty",
-            "text": " was added as faculty",
+            "who": who,
+            "role": "Admin",
+            "text": f" {entry.change_message or entry.object_repr}",
         })
-    for p in practicals:
+    for p in practicals[:10]:
         who = (p.created_by.get_full_name() or p.created_by.username) if p.created_by else "Faculty"
         events.append({
             "at": p.created_at.isoformat(),
             "icon": "layers",
             "who": who,
             "role": "Faculty",
-            "text": f' {"published" if p.is_published else "saved"} the practical “{p.title}”',
+            "text": f' {"published" if p.is_published else "saved"} practical “{p.title}”',
         })
-    for m in recent_subs:
+    for m in recent_subs[:15]:
         title = m.practical.title if m.practical else "Archived Practical"
         if m.submitted_at:
             events.append({
@@ -1485,15 +1478,6 @@ def admin_overview(request):
                 "role": "Faculty",
                 "text": f' approved {(m.student.get_full_name() or m.student.username)}’s submission of “{title}”',
             })
-    for entry in LogEntry.objects.select_related("user").order_by("-action_time")[:15]:
-        who = (entry.user.get_full_name() or entry.user.username) if entry.user else "Admin"
-        events.append({
-            "at": entry.action_time.isoformat(),
-            "icon": "user",
-            "who": who,
-            "role": "Admin",
-            "text": f" {entry.change_message or entry.object_repr}",
-        })
     events.sort(key=lambda x: x["at"], reverse=True)
 
     return Response({
@@ -1701,121 +1685,94 @@ def admin_user_detail(request, pk):
     u = get_object_or_404(User.objects.select_related("department", "batch"), pk=pk)
     if u.is_teacher:
         taught_subjects = list(
-            Subject.objects.filter(memberships__user=u).select_related("department").prefetch_related("practicals")
+            Subject.objects.filter(memberships__user=u)
+            .select_related("department")
+            .prefetch_related("memberships__user")
         )
-        subs_taught = Submission.objects.filter(
-            practical__subject__in=taught_subjects
-        ).select_related("student", "practical", "approved_by").distinct()
-        practicals_created = Practical.objects.filter(created_by=u).select_related("subject")
         return Response({
             "user": {
-                "id": u.id, "full_name": u.get_full_name() or u.username, "username": u.username,
-                "email": u.email, "role": u.role, "designation": u.designation or "Faculty",
-                "status": u.status, "is_active": u.is_active,
+                "id": u.id,
+                "full_name": u.get_full_name() or u.username,
+                "username": u.username,
+                "email": u.email,
+                "role": u.role,
+                "designation": u.designation or "Faculty",
+                "status": u.status,
+                "is_active": u.is_active,
+                "department_id": u.department_id,
+                "department_code": u.department.code if u.department else "",
                 "department_name": u.department.name if u.department else "",
+                "last_login": u.last_login,
+                "date_joined": u.date_joined,
             },
             "subjects": [
                 {
-                    "id": s.id, "code": s.code, "name": s.name, "semester": s.semester,
-                    "academic_year": s.academic_year, "department_code": s.department.code,
-                    "student_count": s.students.count(),
+                    "id": s.id,
+                    "code": s.code,
+                    "name": s.name,
+                    "semester": s.semester,
+                    "academic_year": s.academic_year,
+                    "department_code": s.department.code,
+                    "student_count": sum(
+                        1 for m in s.memberships.all() if m.user.role == User.Role.STUDENT
+                    ),
                 }
                 for s in taught_subjects
             ],
-            "practicals_created": [
-                {
-                    "id": p.id, "title": p.title,
-                    "code": p.subject.code if p.subject else "",
-                    "created_at": p.created_at,
-                    "submission_count": p.submissions.count(),
-                }
-                for p in practicals_created
-            ],
-            "pending_reviews": [
-                {
-                    "id": s.id, "student_name": s.student.get_full_name() or s.student.username,
-                    "practical_title": s.practical.title if s.practical else "Archived Practical",
-                    "submitted_at": s.submitted_at,
-                }
-                for s in subs_taught if s.status == Submission.Status.SUBMITTED
-            ],
-            "review_history": [
-                {
-                    "id": s.id, "student_name": s.student.get_full_name() or s.student.username,
-                    "practical_title": s.practical.title if s.practical else "Archived Practical",
-                    "status": s.status, "teacher_note": s.teacher_note,
-                    "reviewed_at": s.approved_at or s.updated_at,
-                }
-                for s in subs_taught if s.status in (Submission.Status.APPROVED, Submission.Status.CORRECTION)
-            ],
         })
 
-    # Student detail
+    # Student detail (lightweight account & academic enrollment summary)
     subjects = list(
-        Subject.objects.filter(memberships__user=u).select_related("department").prefetch_related("practicals")
+        Subject.objects.filter(memberships__user=u)
+        .select_related("department")
+        .prefetch_related("memberships__user")
     )
-    subs = list(
-        Submission.objects.filter(student=u)
-        .select_related("practical", "approved_by")
-        .order_by("-submitted_at", "-updated_at")
-    )
-    sub_by_prac = {s.practical_id: s for s in subs if s.practical_id}
+    total_pracs = Practical.objects.filter(subject__in=subjects, is_published=True).count()
+    approved_pracs = Submission.objects.filter(
+        student=u,
+        practical__subject__in=subjects,
+        practical__is_published=True,
+        status=Submission.Status.APPROVED,
+    ).count()
 
-    enrolled = []
-    total_pracs, approved_pracs = 0, 0
-    for s in subjects:
-        pr = list(s.practicals.filter(is_published=True).order_by("experiment_no"))
-        total_pracs += len(pr)
-        done_here = sum(1 for p in pr if sub_by_prac.get(p.id) and sub_by_prac[p.id].status == Submission.Status.APPROVED)
-        approved_pracs += done_here
-        enrolled.append({
-            "kind": "subject",
+    enrolled = [
+        {
             "id": s.id,
             "code": s.code,
             "name": s.name,
-            "faculty": ", ".join(t.get_full_name() or t.username for t in s.teachers) or "No faculty assigned",
-            "practicals": [
-                {
-                    "id": p.id, "title": p.title,
-                    "status": sub_by_prac[p.id].status if p.id in sub_by_prac else "not_started",
-                }
-                for p in pr
-            ],
-            "record_status": (
-                "No practicals defined yet"
-                if not pr
-                else ("Ready to generate (all practicals approved)" if done_here == len(pr) else f"Not ready · {done_here} of {len(pr)} practicals approved")
-            ),
-        })
+            "semester": s.semester,
+            "academic_year": s.academic_year,
+            "department_code": s.department.code,
+            "faculty": ", ".join(
+                m.user.get_full_name() or m.user.username
+                for m in s.memberships.all()
+                if m.user.role == User.Role.TEACHER
+            ) or "Unassigned",
+        }
+        for s in subjects
+    ]
 
     return Response({
         "user": {
-            "id": u.id, "full_name": u.get_full_name() or u.username, "username": u.username,
-            "email": u.email, "role": u.role, "roll_no": u.roll_no,
+            "id": u.id,
+            "full_name": u.get_full_name() or u.username,
+            "username": u.username,
+            "email": u.email,
+            "role": u.role,
+            "roll_no": u.roll_no,
             "batch_id": u.batch_id,
             "batch": u.batch.name if u.batch else "",
             "semester": u.batch.semester if u.batch else None,
+            "department_id": u.department_id,
             "department_name": u.department.name if u.department else "",
             "department_code": u.department.code if u.department else "",
             "status": u.status,
             "is_active": u.is_active,
+            "last_login": u.last_login,
+            "date_joined": u.date_joined,
         },
         "summary": {"total": total_pracs, "approved": approved_pracs},
         "enrolled": enrolled,
-        "submissions": [
-            {
-                "id": s.id,
-                "practical_title": s.practical.title if s.practical else "Archived Practical",
-                "status": s.status,
-                "submitted_at": s.submitted_at or s.updated_at,
-                "approved_by": (s.approved_by.get_full_name() or s.approved_by.username) if s.approved_by else "",
-                "approved_at": s.approved_at,
-                "teacher_note": s.teacher_note,
-                "code": s.code,
-                "event_count": s.events.count(),
-            }
-            for s in subs
-        ],
     })
 
 

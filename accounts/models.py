@@ -1,7 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 import secrets
@@ -26,6 +26,8 @@ class Department(models.Model):
 class Batch(models.Model):
     name = models.CharField(max_length=50, help_text="e.g. 2025-27")
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name="batches")
+    start_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    end_year = models.PositiveSmallIntegerField(null=True, blank=True)
     semester = models.PositiveSmallIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -34,6 +36,10 @@ class Batch(models.Model):
         unique_together = [("name", "department")]
         constraints = [
             models.CheckConstraint(condition=Q(semester__gte=1) & Q(semester__lte=10), name="chk_batch_semester_1_10"),
+            models.CheckConstraint(
+                condition=Q(start_year__isnull=True) | Q(end_year__isnull=True) | Q(end_year__gte=F("start_year")),
+                name="chk_batch_year_range",
+            ),
             models.UniqueConstraint("department", Lower("name"), name="uniq_batch_dept_name_ci"),
         ]
 
@@ -41,6 +47,13 @@ class Batch(models.Model):
         super().clean()
         if self.semester is None or isinstance(self.semester, bool) or self.semester < 1 or self.semester > 10:
             raise ValidationError({"semester": "Semester must be an integer between 1 and 10."})
+        for field_name in ("start_year", "end_year"):
+            val = getattr(self, field_name)
+            if val is not None:
+                if isinstance(val, bool) or not isinstance(val, int) or val < 1900 or val > 2100:
+                    raise ValidationError({field_name: "Year must be an integer between 1900 and 2100."})
+        if self.start_year is not None and self.end_year is not None and self.end_year < self.start_year:
+            raise ValidationError({"end_year": "End year must be greater than or equal to start year."})
 
     def __str__(self):
         return f"{self.department.code} - {self.name} (Sem {self.semester})"

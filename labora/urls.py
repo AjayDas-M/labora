@@ -12,6 +12,7 @@ from labs import views as labs
 router = DefaultRouter()
 router.register("departments", acc.DepartmentViewSet, basename="department")
 router.register("batches", acc.BatchViewSet, basename="batch")
+router.register("admin/batches", acc.AdminBatchViewSet, basename="admin-batch")
 router.register("subjects", acc.SubjectViewSet, basename="subject")
 router.register("users", acc.UserViewSet, basename="user")
 router.register("classrooms", labs.ClassroomViewSet, basename="classroom")
@@ -33,10 +34,12 @@ api = [
     path("client-status/", acc.client_status),
     path("college-settings/", acc.college_settings),
     path("college-settings/template/", acc.college_settings_template),
+    path("college-settings/template/save-content/", acc.college_settings_template_save_content),
     path("college-settings/logo/", acc.college_settings_logo),
     path("admin/overview/", labs.admin_overview),
     path("admin/reports/", labs.admin_reports),
     path("admin/activity/", labs.admin_activity),
+    path("admin/students/unassigned/", acc.admin_unassigned_students),
     path("admin/users/<int:pk>/detail/", labs.admin_user_detail),
     path("admin/sample-record-template/", labs.sample_record_template),
     path("workspace/<int:practical_id>/", labs.workspace),

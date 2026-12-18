@@ -341,11 +341,15 @@ class FacultyManagementTests(TestCase):
         subj.add_teacher(fac)
         prac = Practical.objects.create(subject=subj, experiment_no=1, title="QuickSort", created_by=fac)
 
-        # Faculty detail monitoring endpoint
+        # Faculty detail monitoring endpoint (lightweight: profile + assigned subjects only)
         det = self.client.get(f"/api/admin/users/{fac.id}/detail/")
         self.assertEqual(det.status_code, 200)
-        self.assertEqual(len(det.json()["subjects"]), 1)
-        self.assertEqual(len(det.json()["practicals_created"]), 1)
+        det_json = det.json()
+        self.assertEqual(len(det_json["subjects"]), 1)
+        self.assertEqual(det_json["user"]["department_code"], "MCA")
+        self.assertNotIn("practicals_created", det_json)
+        self.assertNotIn("pending_reviews", det_json)
+        self.assertNotIn("review_history", det_json)
 
         del_res = self.client.delete(f"/api/users/{fac.id}/")
         self.assertEqual(del_res.status_code, 200)
@@ -476,14 +480,20 @@ class CourseRecordTemplateTests(TestCase):
         self.assertEqual(s_up.status_code, 200, s_up.content)
         self.assertTrue(s_up.json()["has_section_template"])
 
-        # Download & delete
-        dl = self.client.get("/api/college-settings/template/?type=record")
+        # Preview, download & delete
+        pv_tpl = self.client.get("/api/college-settings/template/?type=record&preview=1")
+        self.assertEqual(pv_tpl.status_code, 200, pv_tpl.content)
+        self.assertTrue(pv_tpl.json()["preview_available"])
+        self.assertTrue(any("{{ college_name }}" in b.get("text", "") for b in pv_tpl.json()["blocks"]))
+
+        dl = self.client.get("/api/college-settings/template/?type=record&download=1")
         self.assertEqual(dl.status_code, 200)
         self.assertTrue(b"".join(dl.streaming_content).startswith(b"PK"))
 
         rm = self.client.delete("/api/college-settings/template/?type=record")
         self.assertEqual(rm.status_code, 200)
         self.assertFalse(rm.json()["has_record_template"])
+        self.assertEqual(self.client.get("/api/college-settings/template/?type=record&preview=1").status_code, 404)
 
         # Sample templates
         smp = self.client.get("/api/admin/sample-record-template/?type=record")
@@ -494,6 +504,165 @@ class CourseRecordTemplateTests(TestCase):
         cs = CollegeSettings.load()
         if cs.section_template:
             cs.section_template.delete(save=True)
+
+    def test_docx_html_preview_in_browser_editing_and_jinja2_preservation(self):
+        import tempfile
+        from django.test import override_settings
+        from docx import Document
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from labs.records import render_docxtpl_bytes
+
+        with tempfile.TemporaryDirectory() as tmp_media, override_settings(MEDIA_ROOT=tmp_media):
+            # 404 when saving content before a template exists
+            no_tpl = self.client.post(
+                "/api/college-settings/template/save-content/",
+                {"type": "record", "html": "<p>Hello</p>"},
+                format="json",
+            )
+            self.assertEqual(no_tpl.status_code, 404)
+
+            # Build a rich sample DOCX with headings, formatting, alignment, lists, table, and Jinja2 tags
+            doc = Document()
+            h = doc.add_heading("Lab Record Header", level=1)
+            h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p = doc.add_paragraph()
+            r1 = p.add_run("Student: ")
+            r1.bold = True
+            r2 = p.add_run("{{ student_name }}")
+            r2.italic = True
+            r3 = p.add_run(" | ")
+            r4 = p.add_run("{{ register_no }}")
+            r4.underline = True
+            try:
+                doc.add_paragraph("First bullet {{ experiment_title }}", style="List Bullet")
+                doc.add_paragraph("Step one", style="List Number")
+            except Exception:
+                doc.add_paragraph("First bullet {{ experiment_title }}")
+            tbl = doc.add_table(rows=2, cols=2)
+            tbl.cell(0, 0).text = "Field"
+            tbl.cell(0, 1).text = "Value"
+            tbl.cell(1, 0).text = "Course"
+            tbl.cell(1, 1).text = "{{ subject_code }}"
+
+            buf = io.BytesIO()
+            doc.save(buf)
+            up = SimpleUploadedFile(
+                "orig.docx",
+                buf.getvalue(),
+                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            up_res = self.client.post(
+                "/api/college-settings/template/?type=record",
+                {"file": up, "name": "Official Record"},
+                format="multipart",
+            )
+            self.assertEqual(up_res.status_code, 200, up_res.content)
+            self.assertEqual(up_res.json()["record_template_name"], "Official_Record.docx")
+
+            # Preview returns formatted HTML preserving Jinja2 placeholders
+            pv = self.client.get("/api/college-settings/template/?type=record&preview=1")
+            self.assertEqual(pv.status_code, 200, pv.content)
+            pv_json = pv.json()
+            self.assertTrue(pv_json["preview_available"])
+            html_out = pv_json["html"]
+            self.assertIn("<h1", html_out)
+            self.assertIn("text-align: center", html_out)
+            self.assertIn("<strong>Student: </strong>", html_out)
+            self.assertIn("{{ student_name }}", html_out)
+            self.assertIn("{{ register_no }}", html_out)
+            self.assertIn("<table>", html_out)
+            self.assertIn("{{ subject_code }}", html_out)
+
+            # Non-admin cannot save edited content
+            t_client = APIClient()
+            t_tok = t_client.post("/api/auth/login/", {"username": "teacher", "password": "pw12345"}, format="json").json()["access"]
+            t_client.credentials(HTTP_AUTHORIZATION="Bearer " + t_tok)
+            self.assertEqual(
+                t_client.post("/api/college-settings/template/save-content/", {"type": "record", "html": "<p>Nope</p>"}, format="json").status_code,
+                403,
+            )
+            self.assertEqual(
+                APIClient().post("/api/college-settings/template/save-content/", {"type": "record", "html": "<p>Anon</p>"}, format="json").status_code,
+                401,
+            )
+
+            # Reject blank, unsafe script, and broken Jinja2 syntax
+            self.assertEqual(
+                self.client.post("/api/college-settings/template/save-content/", {"type": "record", "html": "   "}, format="json").status_code,
+                400,
+            )
+            self.assertEqual(
+                self.client.post("/api/college-settings/template/save-content/", {"type": "record", "html": "<script>alert(1)</script><p>x</p>"}, format="json").status_code,
+                400,
+            )
+            self.assertEqual(
+                self.client.post("/api/college-settings/template/save-content/", {"type": "record", "html": "<p>{{ unclosed </p>"}, format="json").status_code,
+                400,
+            )
+
+            # Save valid edited HTML via in-browser editor endpoint (keeps single CollegeSettings row)
+            edited_html = (
+                '<h1 style="text-align: center">Updated Official Record</h1>'
+                '<p style="text-align: right"><strong>Name:</strong> <em>{{ student_name }}</em> (<u>{{ register_no }}</u>)</p>'
+                '<h2>Experiments</h2>'
+                '<ul><li>{% for e in entries %}{{ e.title }}{% endfor %}</li></ul>'
+                '<ol><li>Verified Item</li></ol>'
+                '<table><tbody><tr><td><b>Code</b></td><td>{{ subject_code }}</td></tr></tbody></table>'
+            )
+            save_res = self.client.post(
+                "/api/college-settings/template/save-content/",
+                {"type": "record", "html": edited_html, "name": "Official Record v2"},
+                format="json",
+            )
+            self.assertEqual(save_res.status_code, 200, save_res.content)
+            sr = save_res.json()
+            self.assertEqual(CollegeSettings.objects.count(), 1)
+            self.assertEqual(sr["settings"]["record_template_name"], "Official_Record_v2.docx")
+            self.assertIn("Updated Official Record", sr["preview"]["html"])
+            self.assertIn("{{ student_name }}", sr["preview"]["html"])
+            self.assertIn("{% for e in entries %}{{ e.title }}{% endfor %}", sr["preview"]["html"])
+
+            # Downloaded DOCX contains edited text and intact Jinja2 expressions and renders via docxtpl
+            dl = self.client.get("/api/college-settings/template/?type=record&download=1")
+            self.assertEqual(dl.status_code, 200)
+            dl_bytes = b"".join(dl.streaming_content)
+            reloaded = Document(io.BytesIO(dl_bytes))
+            joined = "\n".join(p.text for p in reloaded.paragraphs)
+            self.assertIn("Updated Official Record", joined)
+            self.assertIn("{{ student_name }}", joined)
+            self.assertIn("{% for e in entries %}{{ e.title }}{% endfor %}", joined)
+            self.assertEqual(reloaded.tables[0].cell(0, 1).text, "{{ subject_code }}")
+
+            # Verify actual Jinja2 rendering engine compatibility using docxtpl
+            cs = CollegeSettings.load()
+            rendered = render_docxtpl_bytes(
+                cs.record_template.path,
+                {
+                    "student_name": "Ananya Menon",
+                    "register_no": "MCA2501",
+                    "subject_code": "MCA101",
+                    "entries": [{"title": "Binary Search"}],
+                },
+            )
+            rendered_doc = Document(io.BytesIO(rendered))
+            rendered_text = "\n".join(p.text for p in rendered_doc.paragraphs)
+            self.assertIn("Ananya Menon", rendered_text)
+            self.assertIn("Binary Search", rendered_text)
+            self.assertEqual(rendered_doc.tables[0].cell(0, 1).text, "MCA101")
+
+            # Replacing via file upload reuses single record without creating duplicates
+            r2 = self.client.post(
+                "/api/college-settings/template/?type=record",
+                {"file": self._docx("replaced.docx"), "name": "Replaced"},
+                format="multipart",
+            )
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(CollegeSettings.objects.count(), 1)
+            self.assertEqual(r2.json()["record_template_name"], "Replaced.docx")
+
+            cs = CollegeSettings.load()
+            if cs.record_template:
+                cs.record_template.delete(save=True)
 
 
 class AdminDashboardStatsTests(TestCase):
@@ -1209,6 +1378,395 @@ class NormalizationAndConsolidationRegressionTests(TestCase):
             r = self.client.get(route)
             self.assertEqual(r.status_code, 200, route)
             self.assertIn(b"LaboraAPI.toast", r.content)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class AdminBatchRosterManagementTests(TestCase):
+    """Tests for Admin Batch Cohort & Student Roster Management."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.dept_mca = Department.objects.create(code="MCA", name="Computer Applications")
+        self.dept_msc = Department.objects.create(code="MSC", name="Computer Science")
+        self.admin = User.objects.create_user(
+            "roster_admin", email="roster_admin@labora.edu", password="AdminPassword1!",
+            role=User.Role.ADMIN, is_staff=True, is_superuser=True,
+            status=User.AccountStatus.ACTIVE,
+        )
+        self.teacher = User.objects.create_user(
+            "roster_teacher", email="roster_teacher@labora.edu", password="FacPassword1!",
+            role=User.Role.TEACHER, department=self.dept_mca,
+            status=User.AccountStatus.ACTIVE,
+        )
+        self.batch_a = Batch.objects.create(
+            name="MCA 2025-27", department=self.dept_mca, start_year=2025, end_year=2027, semester=1
+        )
+        self.batch_b = Batch.objects.create(
+            name="MSC 2025-27", department=self.dept_msc, start_year=2025, end_year=2027, semester=1
+        )
+        self.stu_in_b = User.objects.create_user(
+            "stu_b", email="stub@labora.edu", password="StuPassword1!",
+            first_name="Bina", last_name="Nair",
+            role=User.Role.STUDENT, department=self.dept_msc, batch=self.batch_b,
+            roll_no="MSC001", status=User.AccountStatus.ACTIVE,
+        )
+        self.stu_u1 = User.objects.create_user(
+            "stu_u1", email="ananya.rao@labora.edu", password="StuPassword1!",
+            first_name="Ananya", last_name="Rao",
+            role=User.Role.STUDENT, roll_no="MCA2501", status=User.AccountStatus.ACTIVE,
+        )
+        self.stu_u2 = User.objects.create_user(
+            "stu_u2", email="vikram.s@labora.edu", password="StuPassword1!",
+            first_name="Vikram", last_name="Sen",
+            role=User.Role.STUDENT, roll_no="MCA2502", status=User.AccountStatus.ACTIVE,
+        )
+        self.stu_u3 = User.objects.create_user(
+            "stu_u3", email="diya.k@labora.edu", password="StuPassword1!",
+            first_name="Diya", last_name="Kapoor",
+            role=User.Role.STUDENT, roll_no="MCA2503", status=User.AccountStatus.ACTIVE,
+        )
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def _auth(self, username, password):
+        self.client.credentials()
+        res = self.client.post("/api/auth/login/", {"username": username, "password": password}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + res.json()["access"])
+        return res.json()
+
+    def _xlsx(self, rows, filename="students.xlsx"):
+        buf = io.BytesIO()
+        wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+        ws = wb.add_worksheet("Students")
+        for r_i, row in enumerate(rows):
+            for c_i, v in enumerate(row):
+                ws.write(r_i, c_i, v)
+        wb.close()
+        return SimpleUploadedFile(
+            filename, buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+    def test_permissions_reject_non_admin_and_inactive_admin(self):
+        csv_file = SimpleUploadedFile("s.csv", b"Student Name,Roll Number,Email\nA,R1,a@labora.edu\n", content_type="text/csv")
+        endpoints = [
+            ("get", "/api/admin/batches/"),
+            ("post", "/api/admin/batches/"),
+            ("get", f"/api/admin/batches/{self.batch_a.id}/students/"),
+            ("post", f"/api/admin/batches/{self.batch_a.id}/students/"),
+            ("delete", f"/api/admin/batches/{self.batch_a.id}/students/{self.stu_in_b.id}/"),
+            ("post", f"/api/admin/batches/{self.batch_a.id}/students/import/"),
+            ("get", f"/api/admin/batches/{self.batch_a.id}/students/import-template/"),
+            ("get", "/api/admin/students/unassigned/"),
+        ]
+        for method, url in endpoints:
+            self.client.credentials()
+            self.assertEqual(getattr(self.client, method)(url, {}, format="json").status_code, 401, f"anon {method} {url}")
+
+        for uname, pw in [("roster_teacher", "FacPassword1!"), ("stu_b", "StuPassword1!")]:
+            self._auth(uname, pw)
+            for method, url in endpoints:
+                if "import/" in url:
+                    csv_file.seek(0)
+                    r = self.client.post(url, {"file": csv_file}, format="multipart")
+                else:
+                    r = getattr(self.client, method)(url, {}, format="json")
+                self.assertEqual(r.status_code, 403, f"{uname} {method} {url}")
+
+        # Disabled admin cannot access even with existing token
+        tok = AccessToken.for_user(self.admin)
+        self.admin.is_active = False
+        self.admin.save()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(tok)}")
+        self.assertEqual(self.client.get("/api/admin/batches/").status_code, 401)
+
+    def test_batch_years_validation_and_list_shape(self):
+        self._auth("roster_admin", "AdminPassword1!")
+
+        # Invalid year range rejected
+        bad = self.client.post(
+            "/api/admin/batches/",
+            {"department": self.dept_mca.id, "name": "MCA 2027-25", "start_year": 2027, "end_year": 2025, "semester": 1},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("end_year", bad.json())
+
+        # Valid batch creation with start/end year
+        ok = self.client.post(
+            "/api/admin/batches/",
+            {"department": self.dept_mca.id, "name": "MCA 2026-28", "start_year": 2026, "end_year": 2028, "semester": 2},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 201, ok.content)
+        self.assertEqual(ok.json()["start_year"], 2026)
+        self.assertEqual(ok.json()["end_year"], 2028)
+
+        # GET /api/admin/batches/ exposes student_count, department id/name, semester, years
+        lst = self.client.get("/api/admin/batches/")
+        self.assertEqual(lst.status_code, 200)
+        by_id = {b["id"]: b for b in lst.json()}
+        self.assertEqual(by_id[self.batch_a.id]["student_count"], 0)
+        self.assertEqual(by_id[self.batch_a.id]["department"], self.dept_mca.id)
+        self.assertEqual(by_id[self.batch_a.id]["department_name"], "Computer Applications")
+        self.assertEqual(by_id[self.batch_a.id]["semester"], 1)
+        self.assertEqual(by_id[self.batch_b.id]["student_count"], 1)
+
+    def test_add_search_paginate_move_and_remove_students(self):
+        from django.contrib.admin.models import LogEntry
+        self._auth("roster_admin", "AdminPassword1!")
+
+        # Unassigned list includes u1..u3 and excludes stu_in_b and teacher
+        un = self.client.get("/api/admin/students/unassigned/")
+        self.assertEqual(un.status_code, 200)
+        un_ids = {s["id"] for s in un.json()["results"]}
+        self.assertEqual(un_ids, {self.stu_u1.id, self.stu_u2.id, self.stu_u3.id})
+
+        # Unassigned list is searchable
+        un_q = self.client.get("/api/admin/students/unassigned/?q=Vikram")
+        self.assertEqual(un_q.status_code, 200)
+        self.assertEqual([s["id"] for s in un_q.json()["results"]], [self.stu_u2.id])
+
+        # Reject non-student role (all-or-nothing)
+        bad_role = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/",
+            {"student_ids": [self.stu_u1.id, self.teacher.id]},
+            format="json",
+        )
+        self.assertEqual(bad_role.status_code, 400)
+        self.assertEqual(bad_role.json()["errors"][0]["code"], "invalid_role")
+        self.stu_u1.refresh_from_db()
+        self.assertIsNone(self.stu_u1.batch_id)
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.role, User.Role.TEACHER)
+
+        # Reject student already in another batch when move is false
+        bad_assigned = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/",
+            {"student_ids": [self.stu_u1.id, self.stu_in_b.id]},
+            format="json",
+        )
+        self.assertEqual(bad_assigned.status_code, 400)
+        self.assertEqual(bad_assigned.json()["errors"][0]["code"], "already_assigned")
+        self.stu_u1.refresh_from_db()
+        self.assertIsNone(self.stu_u1.batch_id)
+
+        # Bulk add unassigned students
+        add_ok = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/",
+            {"student_ids": [self.stu_u1.id, self.stu_u2.id, self.stu_u3.id]},
+            format="json",
+        )
+        self.assertEqual(add_ok.status_code, 200, add_ok.content)
+        self.assertEqual(add_ok.json()["added"], 3)
+        self.assertEqual(add_ok.json()["batch"]["student_count"], 3)
+
+        # Unassigned list now empty
+        self.assertEqual(self.client.get("/api/admin/students/unassigned/").json()["count"], 0)
+
+        # Paginated + searchable GET /api/admin/batches/<id>/students/
+        pg1 = self.client.get(f"/api/admin/batches/{self.batch_a.id}/students/?page=1&page_size=2")
+        self.assertEqual(pg1.status_code, 200)
+        self.assertEqual(pg1.json()["count"], 3)
+        self.assertEqual(pg1.json()["total_pages"], 2)
+        self.assertEqual(len(pg1.json()["results"]), 2)
+
+        q_res = self.client.get(f"/api/admin/batches/{self.batch_a.id}/students/?q=MCA2503")
+        self.assertEqual(q_res.status_code, 200, f"Search response: {q_res.content.decode()}")
+        self.assertEqual(q_res.json()["count"], 1)
+        self.assertEqual(q_res.json()["results"][0]["email"], "diya.k@labora.edu")
+        
+
+        q_name = self.client.get(f"/api/admin/batches/{self.batch_a.id}/students/?q=Ananya%20Rao")
+        self.assertEqual(q_name.json()["count"], 1)
+
+        # Move flag transfers student from batch_b to batch_a and updates both counts
+        move_res = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/",
+            {"student_ids": [self.stu_in_b.id], "move": True},
+            format="json",
+        )
+        self.assertEqual(move_res.status_code, 200, move_res.content)
+        self.assertEqual(move_res.json()["moved"], 1)
+        self.assertEqual(move_res.json()["batch"]["student_count"], 4)
+        self.stu_in_b.refresh_from_db()
+        self.assertEqual(self.stu_in_b.batch_id, self.batch_a.id)
+        self.assertEqual(self.stu_in_b.department_id, self.dept_mca.id)
+
+        # Remove student sets batch to null and restores them to unassigned list
+        rm = self.client.delete(f"/api/admin/batches/{self.batch_a.id}/students/{self.stu_u2.id}/")
+        self.assertEqual(rm.status_code, 200, rm.content)
+        self.assertEqual(rm.json()["batch"]["student_count"], 3)
+        self.stu_u2.refresh_from_db()
+        self.assertIsNone(self.stu_u2.batch_id)
+        un_after = self.client.get("/api/admin/students/unassigned/")
+        self.assertEqual([s["id"] for s in un_after.json()["results"]], [self.stu_u2.id])
+
+        # Removing teacher or non-member student rejected
+        self.assertEqual(
+            self.client.delete(f"/api/admin/batches/{self.batch_a.id}/students/{self.teacher.id}/").status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/admin/batches/{self.batch_a.id}/students/{self.stu_u2.id}/").status_code,
+            404,
+        )
+
+        # LogEntry audit entries recorded
+        msgs = " | ".join(LogEntry.objects.values_list("change_message", flat=True))
+        self.assertIn("Added 3 student(s)", msgs)
+        self.assertIn("Removed student", msgs)
+
+    def test_batch_student_import_preview_confirm_duplicates_and_invalid_files(self):
+        from django.contrib.admin.models import LogEntry
+        self._auth("roster_admin", "AdminPassword1!")
+
+        # Download template
+        tpl = self.client.get(f"/api/admin/batches/{self.batch_a.id}/students/import-template/")
+        self.assertEqual(tpl.status_code, 200)
+        self.assertTrue(b"".join(tpl.streaming_content).startswith(b"PK"))
+
+        # Reject invalid/empty files
+        bad_txt = SimpleUploadedFile("bad.txt", b"hello", content_type="text/plain")
+        self.assertEqual(
+            self.client.post(f"/api/admin/batches/{self.batch_a.id}/students/import/", {"file": bad_txt}, format="multipart").status_code,
+            400,
+        )
+        empty_xlsx = SimpleUploadedFile("empty.xlsx", b"", content_type="application/octet-stream")
+        self.assertEqual(
+            self.client.post(f"/api/admin/batches/{self.batch_a.id}/students/import/", {"file": empty_xlsx}, format="multipart").status_code,
+            400,
+        )
+        corrupt_xlsx = SimpleUploadedFile("corrupt.xlsx", b"not-a-zip", content_type="application/octet-stream")
+        self.assertEqual(
+            self.client.post(f"/api/admin/batches/{self.batch_a.id}/students/import/", {"file": corrupt_xlsx}, format="multipart").status_code,
+            400,
+        )
+
+        # Preview step detects DB duplicates (case-insensitive email & roll_no), intra-file duplicates, and invalid rows
+        xlsx = self._xlsx([
+            ["Student Name", "Roll Number", "Email"],
+            ["Kiran Das", "MCA2510", "kiran.das@labora.edu"],
+            ["Dup Email DB", "MCA2511", "ANANYA.RAO@LABORA.EDU"],
+            ["Dup Roll DB", "mca2501", "fresh@labora.edu"],
+            ["Dup Email File", "MCA2512", "KIRAN.DAS@LABORA.EDU"],
+            ["Missing Email", "MCA2513", ""],
+            ["Bad Email", "MCA2514", "not-an-email"],
+        ])
+        pv = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/import/?preview=1",
+            {"file": xlsx},
+            format="multipart",
+        )
+        self.assertEqual(pv.status_code, 200, pv.content)
+        self.assertTrue(pv.json()["preview"])
+        self.assertEqual(pv.json()["summary"], {"total": 6, "valid": 1, "invalid": 2, "duplicate": 3})
+        self.assertFalse(User.objects.filter(email="kiran.das@labora.edu").exists())
+
+        # Confirm step creates valid row, assigns batch & department, sends invitation email, skips invalid/dups
+        xlsx.seek(0)
+        imp = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/import/",
+            {"file": xlsx, "confirm": "1"},
+            format="multipart",
+        )
+        self.assertEqual(imp.status_code, 200, imp.content)
+        self.assertEqual(imp.json()["created"], 1)
+        self.assertEqual(imp.json()["skipped"], 5)
+        self.assertEqual(imp.json()["batch"]["student_count"], 1)
+
+        kiran = User.objects.get(email="kiran.das@labora.edu")
+        self.assertEqual(kiran.role, User.Role.STUDENT)
+        self.assertEqual(kiran.batch_id, self.batch_a.id)
+        self.assertEqual(kiran.department_id, self.dept_mca.id)
+        self.assertEqual(kiran.status, User.AccountStatus.PENDING_ACTIVATION)
+        self.assertTrue(kiran.activation_token)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(kiran.email, mail.outbox[0].to)
+
+        # CSV import also works
+        csv_data = SimpleUploadedFile(
+            "more.csv",
+            b"Student Name,Roll Number,Email\nNeha Iyer,MCA2515,neha.iyer@labora.edu\n",
+            content_type="text/csv",
+        )
+        imp_csv = self.client.post(
+            f"/api/admin/batches/{self.batch_a.id}/students/import/",
+            {"file": csv_data},
+            format="multipart",
+        )
+        self.assertEqual(imp_csv.status_code, 200, imp_csv.content)
+        self.assertEqual(imp_csv.json()["created"], 1)
+        self.assertEqual(imp_csv.json()["batch"]["student_count"], 2)
+        self.assertTrue(LogEntry.objects.filter(change_message__icontains="Imported 1 student(s)").exists())
+
+        # Admin portal renders Manage Students & single-source Lab Record Templates UI hooks
+        html = self.client.get("/portal/admin/").content.decode()
+        self.assertIn("Manage Students", html)
+        self.assertIn("LaboraAPI.admin", html)
+        self.assertIn("Add Template", html)
+        self.assertIn("Sample Record Template", html)
+        self.assertIn("Upload Word Template (.docx)", html)
+        self.assertIn("No templates uploaded yet", html)
+        self.assertIn("previewTemplate", html)
+        self.assertIn("saveTemplateContent", html)
+        self.assertIn("downloadTemplate", html)
+        self.assertIn("Edit Document", html)
+        self.assertIn("contenteditable", html)
+        self.assertNotIn("TPL_META_KEY", html)
+        self.assertNotIn("System default", html)
+        self.assertNotIn("Sample Section Template", html)
+        self.assertNotIn("Institution Settings", html)
+        self.assertNotIn("Editable Template Content", html)
+        self.assertNotIn("Description / Notes", html)
+
+    def test_refined_admin_user_details_departments_and_overview_filters(self):
+        from labs.models import Practical, Submission
+        self._auth("roster_admin", "AdminPassword1!")
+
+        subj = Subject.objects.create(
+            code="MCA102", name="Data Structures Lab", semester=1, academic_year="MCA 2025-27", department=self.dept_mca
+        )
+        subj.add_teacher(self.teacher)
+        subj.add_student(self.stu_in_b)
+        prac = Practical.objects.create(subject=subj, experiment_no=1, title="Linked List", created_by=self.teacher, is_published=True)
+        Submission.objects.create(practical=prac, student=self.stu_in_b, code="print(1)", status=Submission.Status.SUBMITTED)
+
+        # Faculty detail excludes practicals_created, pending_reviews, review_history
+        fac_det = self.client.get(f"/api/admin/users/{self.teacher.id}/detail/")
+        self.assertEqual(fac_det.status_code, 200)
+        fd = fac_det.json()
+        self.assertEqual(len(fd["subjects"]), 1)
+        self.assertEqual(fd["subjects"][0]["student_count"], 1)
+        self.assertNotIn("practicals_created", fd)
+        self.assertNotIn("pending_reviews", fd)
+        self.assertNotIn("review_history", fd)
+
+        # Student detail excludes source-code submissions dump & per-practical list
+        stu_det = self.client.get(f"/api/admin/users/{self.stu_in_b.id}/detail/")
+        self.assertEqual(stu_det.status_code, 200)
+        sd = stu_det.json()
+        self.assertNotIn("submissions", sd)
+        self.assertEqual(len(sd["enrolled"]), 1)
+        self.assertNotIn("practicals", sd["enrolled"][0])
+        self.assertEqual(sd["summary"], {"total": 1, "approved": 0})
+
+        # Department list includes accurate annotated counts
+        depts = self.client.get("/api/departments/").json()
+        by_code = {d["code"]: d for d in depts}
+        self.assertEqual(by_code["MCA"]["batch_count"], 1)
+        self.assertEqual(by_code["MCA"]["subject_count"], 1)
+
+        # Overview filtered by department works cleanly
+        ov = self.client.get(f"/api/admin/overview/?department={self.dept_mca.id}")
+        self.assertEqual(ov.status_code, 200)
+        self.assertEqual(ov.json()["kpis"]["total_subjects"], 1)
+        self.assertEqual(ov.json()["kpis"]["total_batches"], 1)
+
 
 
 

@@ -231,6 +231,139 @@
     toastTimer = setTimeout(function () { el.hidden = true; }, ms || 2800);
   }
 
+  function qs(params) {
+    if (!params) return '';
+    var parts = [];
+    Object.keys(params).forEach(function (k) {
+      var v = params[k];
+      if (v !== undefined && v !== null && v !== '') {
+        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+      }
+    });
+    return parts.length ? '?' + parts.join('&') : '';
+  }
+
+  function fieldErrors(err) {
+    var out = { fields: {}, detail: '' };
+    var data = err && err.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      out.detail = (err && err.message) || 'Request failed';
+      return out;
+    }
+    var general = [];
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      var msg = Array.isArray(v) ? v.join(' ') : (typeof v === 'string' ? v : JSON.stringify(v));
+      if (k === 'detail' || k === 'non_field_errors') {
+        if (msg) general.push(msg);
+      } else if (k !== 'errors') {
+        out.fields[k] = msg;
+      }
+    });
+    out.detail = general.join(' ') || (Object.keys(out.fields).length ? 'Please check the highlighted fields.' : ((err && err.message) || 'Request failed'));
+    return out;
+  }
+
+  var adminApi = {
+    listBatches: function (params) {
+      return request('/api/admin/batches/' + qs(params), { method: 'GET' });
+    },
+    createBatch: function (data) {
+      return request('/api/admin/batches/', { method: 'POST', body: data });
+    },
+    updateBatch: function (id, data) {
+      return request('/api/admin/batches/' + id + '/', { method: 'PATCH', body: data });
+    },
+    promoteBatch: function (id, semester) {
+      return request('/api/admin/batches/' + id + '/promote/', {
+        method: 'POST',
+        body: semester ? { semester: semester } : {},
+      });
+    },
+    getBatchStudents: function (batchId, params) {
+      return request('/api/admin/batches/' + batchId + '/students/' + qs(params), { method: 'GET' });
+    },
+    addBatchStudents: function (batchId, studentIds, move) {
+      return request('/api/admin/batches/' + batchId + '/students/', {
+        method: 'POST',
+        body: { student_ids: studentIds, move: Boolean(move) },
+      });
+    },
+    removeBatchStudent: function (batchId, studentId) {
+      return request('/api/admin/batches/' + batchId + '/students/' + studentId + '/', {
+        method: 'DELETE',
+      });
+    },
+    previewBatchImport: function (batchId, file) {
+      var fd = new FormData();
+      fd.append('file', file);
+      fd.append('preview', '1');
+      return request('/api/admin/batches/' + batchId + '/students/import/', { method: 'POST', body: fd });
+    },
+    confirmBatchImport: function (batchId, file) {
+      var fd = new FormData();
+      fd.append('file', file);
+      fd.append('confirm', '1');
+      return request('/api/admin/batches/' + batchId + '/students/import/', { method: 'POST', body: fd });
+    },
+    downloadBatchImportTemplate: function (batchId) {
+      return download('/api/admin/batches/' + batchId + '/students/import-template/', 'labora-batch-students-template.xlsx');
+    },
+    listUnassignedStudents: function (params) {
+      return request('/api/admin/students/unassigned/' + qs(params), { method: 'GET' });
+    },
+    deleteDepartment: function (id, force) {
+      return request('/api/departments/' + id + '/' + (force ? '?force=true' : ''), { method: 'DELETE' });
+    },
+    deleteBatch: function (id, force) {
+      return request('/api/admin/batches/' + id + '/' + (force ? '?force=true' : ''), { method: 'DELETE' });
+    },
+    deleteSubject: function (id) {
+      return request('/api/subjects/' + id + '/', { method: 'DELETE' });
+    },
+    getSubjectMembers: function (subjectId, role) {
+      return request('/api/subjects/' + subjectId + '/members/' + qs(role ? { role: role } : null), { method: 'GET' });
+    },
+    enrollBatchToSubject: function (subjectId, batchId) {
+      return request('/api/subjects/' + subjectId + '/enroll-batch/', { method: 'POST', body: { batch_id: batchId } });
+    },
+    removeSubjectStudent: function (subjectId, studentId) {
+      return request('/api/subjects/' + subjectId + '/remove-student/', { method: 'POST', body: { student_id: studentId } });
+    },
+    deleteUser: function (id) {
+      return request('/api/users/' + id + '/', { method: 'DELETE' });
+    },
+    resendUserInvitation: function (id) {
+      return request('/api/users/' + id + '/resend-invitation/', { method: 'POST', body: {} });
+    },
+    updateCollegeSettings: function (data) {
+      return request('/api/college-settings/', { method: 'PATCH', body: data });
+    },
+    uploadCollegeLogo: function (file) {
+      var fd = new FormData();
+      fd.append('file', file);
+      return request('/api/college-settings/logo/', { method: 'POST', body: fd });
+    },
+    deleteCollegeLogo: function () {
+      return request('/api/college-settings/logo/', { method: 'DELETE' });
+    },
+    deleteTemplate: function (kind) {
+      return request('/api/college-settings/template/?type=' + encodeURIComponent(kind || 'record'), { method: 'DELETE' });
+    },
+    previewTemplate: function (kind) {
+      return request('/api/college-settings/template/?type=' + encodeURIComponent(kind || 'record') + '&preview=1', { method: 'GET' });
+    },
+    saveTemplateContent: function (kind, html, name) {
+      var payload = { type: kind || 'record', html: html };
+      if (name) payload.name = name;
+      return request('/api/college-settings/template/save-content/', { method: 'POST', body: payload });
+    },
+    downloadTemplate: function (kind, fallbackName) {
+      var k = encodeURIComponent(kind || 'record');
+      return download('/api/college-settings/template/?type=' + k + '&download=1', fallbackName || (k + '_template.docx'));
+    },
+  };
+
   w.LaboraAPI = {
     getToken: function () { return getToken(TK_ACCESS); },
     setSession: setSession,
@@ -247,6 +380,8 @@
     upload: function (u, formData) { return request(u, { method: 'POST', body: formData }); },
     download: download,
     triggerSave: triggerSave,
+    fieldErrors: fieldErrors,
+    admin: adminApi,
     esc: esc,
     initials: initials,
     fmtDate: fmtDate,

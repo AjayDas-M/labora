@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+import os
+
 from rest_framework import serializers
 
 from .models import Batch, CollegeSettings, Department, Subject, SubjectMembership, User
@@ -60,15 +63,43 @@ class DepartmentSerializer(serializers.ModelSerializer):
         return name
 
     def get_batch_count(self, obj):
+        annotated = getattr(obj, "_batch_count", None)
+        if annotated is not None:
+            return annotated
         return obj.batches.count()
 
     def get_subject_count(self, obj):
+        annotated = getattr(obj, "_subject_count", None)
+        if annotated is not None:
+            return annotated
         return obj.subjects.count()
+
+
+class StrictYearField(serializers.IntegerField):
+    """Optional IntegerField rejecting booleans, decimals, and years outside 1900..2100."""
+
+    def to_internal_value(self, data):
+        if data in (None, ""):
+            return None
+        if isinstance(data, bool) or isinstance(data, float):
+            self.fail("invalid")
+        if isinstance(data, str):
+            s = data.strip()
+            if not s:
+                return None
+            if not s.lstrip("+-").isdigit():
+                self.fail("invalid")
+        val = super().to_internal_value(data)
+        if val < 1900 or val > 2100:
+            raise serializers.ValidationError("Year must be between 1900 and 2100.")
+        return val
 
 
 class BatchSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
     department_code = serializers.CharField(source="department.code", read_only=True)
+    start_year = StrictYearField(required=False, allow_null=True, default=None)
+    end_year = StrictYearField(required=False, allow_null=True, default=None)
     semester = StrictSemesterField(default=1)
     student_count = serializers.SerializerMethodField()
     subject_count = serializers.SerializerMethodField()
@@ -77,6 +108,7 @@ class BatchSerializer(serializers.ModelSerializer):
         model = Batch
         fields = [
             "id", "name", "department", "department_name", "department_code",
+            "start_year", "end_year",
             "semester", "student_count", "subject_count", "created_at",
         ]
         read_only_fields = ["created_at"]
@@ -88,10 +120,14 @@ class BatchSerializer(serializers.ModelSerializer):
         inst = self.instance
         name = (attrs.get("name") if "name" in attrs else (inst.name if inst else "")).strip()
         dept = attrs.get("department", inst.department if inst else None)
+        start_year = attrs.get("start_year", inst.start_year if inst else None)
+        end_year = attrs.get("end_year", inst.end_year if inst else None)
         if "name" in attrs:
             attrs["name"] = name
         if not name:
             raise serializers.ValidationError({"name": "Batch name is required."})
+        if start_year is not None and end_year is not None and end_year < start_year:
+            raise serializers.ValidationError({"end_year": "End year must be greater than or equal to start year."})
         if dept:
             qs = Batch.objects.filter(department=dept, name__iexact=name)
             if inst:
@@ -107,6 +143,9 @@ class BatchSerializer(serializers.ModelSerializer):
         return obj.users.filter(role=User.Role.STUDENT).count()
 
     def get_subject_count(self, obj):
+        annotated = getattr(obj, "_subject_count", None)
+        if annotated is not None:
+            return annotated
         return Subject.objects.filter(department=obj.department, academic_year=obj.name).count()
 
 
@@ -354,9 +393,11 @@ class CollegeSettingsSerializer(serializers.ModelSerializer):
     has_record_template = serializers.SerializerMethodField()
     record_template_name = serializers.SerializerMethodField()
     record_template_size = serializers.SerializerMethodField()
+    record_template_updated_at = serializers.SerializerMethodField()
     has_section_template = serializers.SerializerMethodField()
     section_template_name = serializers.SerializerMethodField()
     section_template_size = serializers.SerializerMethodField()
+    section_template_updated_at = serializers.SerializerMethodField()
     has_logo = serializers.SerializerMethodField()
 
     class Meta:
@@ -365,13 +406,21 @@ class CollegeSettingsSerializer(serializers.ModelSerializer):
             "id", "college_name", "college_address", "logo", "has_logo",
             "record_title", "record_footer", "secure_browser_enabled",
             "record_template", "section_template",
-            "has_record_template", "record_template_name", "record_template_size",
-            "has_section_template", "section_template_name", "section_template_size",
+            "has_record_template", "record_template_name", "record_template_size", "record_template_updated_at",
+            "has_section_template", "section_template_name", "section_template_size", "section_template_updated_at",
         ]
         read_only_fields = ["id"]
 
     def get_has_logo(self, obj):
         return bool(obj.logo)
+
+    def _template_mtime(self, f_obj):
+        if not f_obj:
+            return None
+        try:
+            return datetime.fromtimestamp(os.path.getmtime(f_obj.path), tz=timezone.utc).isoformat()
+        except Exception:
+            return None
 
     def get_has_record_template(self, obj):
         return bool(obj.record_template)
@@ -385,6 +434,9 @@ class CollegeSettingsSerializer(serializers.ModelSerializer):
         except Exception:
             return 0
 
+    def get_record_template_updated_at(self, obj):
+        return self._template_mtime(obj.record_template)
+
     def get_has_section_template(self, obj):
         return bool(obj.section_template)
 
@@ -396,3 +448,6 @@ class CollegeSettingsSerializer(serializers.ModelSerializer):
             return obj.section_template.size if obj.section_template else 0
         except Exception:
             return 0
+
+    def get_section_template_updated_at(self, obj):
+        return self._template_mtime(obj.section_template)

@@ -221,3 +221,40 @@ def build_admin_import_template_xlsx(kind: str = "student") -> bytes:
 
     wb.close()
     return buf.getvalue()
+
+
+def build_batch_student_import_template_xlsx(batch) -> bytes:
+    """Generate a batch-scoped student bulk import .xlsx template."""
+    import xlsxwriter
+
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    hdr_fmt = wb.add_format({"bold": True, "bg_color": "#002C49", "font_color": "#FFFFFF", "border": 1})
+    cell_fmt = wb.add_format({"border": 1})
+
+    ws = wb.add_worksheet("Students")
+    headers = ["Student Name", "Roll Number", "Email"]
+    for col, h in enumerate(headers):
+        ws.write(0, col, h, hdr_fmt)
+        ws.set_column(col, col, 26)
+
+    ws2 = wb.add_worksheet("Instructions")
+    ws2.set_column(0, 0, 22)
+    ws2.set_column(1, 1, 12)
+    ws2.set_column(2, 2, 54)
+    dept_code = batch.department.code if getattr(batch, "department", None) else ""
+    inst_rows = [
+        ["Column", "Required", "Notes"],
+        ["Student Name", "Yes", "Full name of the student"],
+        ["Roll Number", "Yes", "Unique roll / register number (case-insensitive)"],
+        ["Email", "Yes", "Unique email address (receives activation invitation)"],
+        ["", "", ""],
+        ["Target Batch", "Programme", "Semester"],
+        [batch.name, dept_code, str(batch.semester)],
+    ]
+    for r_idx, row in enumerate(inst_rows):
+        for c_idx, val in enumerate(row):
+            ws2.write(r_idx, c_idx, val, hdr_fmt if r_idx in (0, 5) else cell_fmt)
+
+    wb.close()
+    return buf.getvalue()
